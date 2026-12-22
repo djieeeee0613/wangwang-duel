@@ -1,0 +1,90 @@
+// 連線：PeerJS（WebRTC）。房號就是 peer id；隨機配對用一個公開的「排隊」id，
+// 先到的人佔住它，後到的人連上來後，兩人一起搬到一間私人房間。
+const PRE='wangwang-duel-v1-';
+const Net={
+ peer:null,qpeer:null,conn:null,isHost:false,gen:0,onOpen:null,onMsg:null,onClose:null,lastSeen:0,
+ reset(){
+  this.gen++;const c=this.conn;this.conn=null;
+  try{c?.close()}catch{}
+  this.peer?.destroy();this.qpeer?.destroy();this.peer=this.qpeer=null;clearInterval(this.hb);
+ },
+ send(m){if(this.conn?.open)this.conn.send(m)},
+ newPeer(id){return new Promise((ok,no)=>{
+  const p=id?new Peer(id):new Peer();
+  const t=setTimeout(()=>{p.destroy();no(new Error('server'))},12000);
+  p.on('open',()=>{clearTimeout(t);ok(p)});
+  p.on('error',e=>{clearTimeout(t);if(!p.open){p.destroy();no(e)}});
+ })},
+ dial(p,id,ms=12000){return new Promise((ok,no)=>{
+  const c=p.connect(id,{reliable:true});
+  const t=setTimeout(()=>{c.close();no(new Error('timeout'))},ms);
+  c.on('open',()=>{clearTimeout(t);ok(c)});
+  p.on('error',e=>{clearTimeout(t);no(e)});
+ })},
+ use(c,host){
+  this.conn=c;this.isHost=host;this.lastSeen=Date.now();
+  const end=()=>{if(this.conn===c){this.conn=null;clearInterval(this.hb);this.onClose?.()}};
+  c.on('data',m=>{if(this.conn!==c)return;this.lastSeen=Date.now();if(m&&m.t&&m.t!=='ping')this.onMsg?.(m)});
+  c.on('close',end);c.on('error',end);
+  clearInterval(this.hb);
+  this.hb=setInterval(()=>{this.send({t:'ping'});if(Date.now()-this.lastSeen>9000){try{c.close()}catch{}end()}},1000);
+  this.onOpen?.();
+ },
+ async openRoom(){
+  const g=this.gen;
+  for(let i=0;i<6;i++){
+   const code=String(Math.floor(1000+Math.random()*9000));
+   try{
+    const p=await this.newPeer(PRE+'room-'+code);
+    if(g!==this.gen){p.destroy();return null}
+    this.peer=p;
+    p.on('connection',c=>c.on('open',()=>{
+     if(this.conn||g!==this.gen){c.send({t:'full'});setTimeout(()=>c.close(),500);return}
+     this.qpeer?.destroy();this.qpeer=null;this.use(c,true);
+    }));
+    return code;
+   }catch(e){if(e.type!=='unavailable-id')throw e}
+  }
+  throw new Error('server');
+ },
+ async join(code){
+  const g=this.gen,p=await this.newPeer();
+  if(g!==this.gen){p.destroy();return}
+  this.peer=p;
+  const c=await this.dial(p,PRE+'room-'+code);
+  if(g===this.gen)this.use(c,false);
+ },
+ async random(){
+  const g=this.gen,Q=PRE+'queue',nap=ms=>new Promise(r=>setTimeout(r,ms));
+  while(g===this.gen){
+   // 1. 有人在排隊就連過去
+   const p=await this.newPeer();
+   if(g!==this.gen){p.destroy();return}
+   this.qpeer=p;
+   let empty=false;
+   try{
+    const c=await this.dial(p,Q,7000);
+    const code=await new Promise(r=>{c.on('data',m=>r(m.t==='go'?m.code:null));setTimeout(()=>r(null),8000)});
+    p.destroy();this.qpeer=null;
+    if(g!==this.gen)return;
+    if(code){try{await this.join(code);return}catch{this.peer?.destroy();this.peer=null}}
+   }catch(e){p.destroy();this.qpeer=null;empty=e.type==='peer-unavailable'}
+   if(g!==this.gen)return;
+   if(!empty){await nap(600+Math.random()*1200);continue}
+   // 2. 沒人就自己排隊
+   try{
+    const q=await this.newPeer(Q);
+    if(g!==this.gen){q.destroy();return}
+    this.qpeer=q;let taken=false;
+    const code=await this.openRoom();
+    if(!code)return;
+    q.on('connection',c=>c.on('open',()=>{
+     if(taken){c.send({t:'busy'});return}
+     taken=true;c.send({t:'go',code});
+     setTimeout(()=>{taken=false},15000); // 對方沒進來就繼續等下一個
+    }));
+    return;
+   }catch(e){if(e.type!=='unavailable-id')throw e;await nap(400+Math.random()*900)}
+  }
+ }
+};

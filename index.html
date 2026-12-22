@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>汪汪對決｜看誰叫得兇</title>
+<meta name="description" content="用麥克風比誰叫得大聲的雙人狗狗吵架遊戲">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐶</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="cv" aria-hidden="true"></canvas>
+
+<div id="hud" hidden>
+  <div class="names"><span id="nameL">你</span><span id="clock">45</span><span id="nameR">對手</span></div>
+  <div class="tug" role="img" aria-label="優勢進度條"><i id="tugL"></i><i id="tugR"></i><b></b></div>
+  <div class="secs"><span id="secL">0.0 / 5 秒</span><span id="secR">0.0 / 5 秒</span></div>
+</div>
+<div id="count" hidden aria-live="assertive"></div>
+<div id="meters" hidden><div><i id="mL"></i></div><div><i id="mR"></i></div></div>
+
+<main>
+  <section id="home" class="panel">
+    <h1>汪汪對決</h1>
+    <p>對著麥克風叫，叫得比對手大聲，就把進度條推過去。</p>
+    <button id="bRandom" class="big">隨機配對</button>
+    <div class="row"><button id="bCreate">開房間</button><button id="bBot">跟電腦練習</button></div>
+    <form id="fJoin" class="row"><input id="code" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="4 位數房號" aria-label="房號" autocomplete="off" required><button>加入房間</button></form>
+    <p id="homeMsg" class="msg" role="status"></p>
+    <small>聲音只在你的裝置上算音量，不會錄音，也不會傳給對手。</small>
+  </section>
+  <section id="wait" class="panel" hidden>
+    <h2 id="waitTitle"></h2>
+    <div id="roomCode" hidden></div>
+    <p id="waitText"></p>
+    <button id="bCopy" hidden>複製邀請連結</button>
+    <button id="bCancel" class="ghost">取消</button>
+  </section>
+  <section id="result" class="panel" hidden>
+    <h2 id="resTitle"></h2>
+    <blockquote id="slogan"></blockquote>
+    <p id="resStat"></p>
+    <button id="bAgain" class="big">跟這隻再吵一次</button>
+    <button id="bHome" class="ghost">回主頁面</button>
+    <p id="resMsg" class="msg" role="status"></p>
+  </section>
+</main>
+<script src="vendor/peerjs.min.js"></script>
+<script src="js/slogans.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/net.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
