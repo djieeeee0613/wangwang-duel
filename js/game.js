@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id);
 const WIN=5,LIMIT=45,GATE=.12,EDGE=.05; // 領先幾秒獲勝、時間上限、最低音量、至少要大多少才算贏
-const BOTS=[{n:'奶狗',d:3,lo:.25,hi:.45,rest:900},{n:'看門狗',d:1,lo:.4,hi:.7,rest:600},{n:'巷口老大',d:2,lo:.62,hi:.95,rest:380}];
+const BOTS=[{n:'奶狗',d:3,v:['s',1.06],lo:.25,hi:.45,rest:900},{n:'看門狗',d:1,v:['m',1],lo:.4,hi:.7,rest:600},{n:'巷口老大',d:2,v:['l',.92],lo:.62,hi:.95,rest:380}];
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('gbkf-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('gbkf-'+k,JSON.stringify(v))}catch{}}};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const me={dog:store.get('dog',0)%Scene.DOGS.length,name:store.get('name','')};
@@ -40,16 +40,23 @@ function micCheck(){
  return new Promise(async ok=>{
   micDone=ok;show('mic');drawSens();$('phones').checked=phones;Mic.resetRound();
   let hit=false;$('vuMsg').textContent=Mic.noisy()?'你這邊有點吵，換個安靜的地方或用耳機麥克風會更準。':'叫到超過白線就算數。';
-  clearInterval(vuT);vuT=setInterval(()=>{Mic.read();$('vu').style.clipPath=`inset(0 ${100-Mic.level*100}% 0 0)`;Scene.levels(Mic.level,0);if(!hit&&Mic.level>.35){hit=true;$('vuMsg').textContent='聽到了，很兇！'}},50);
+  clearInterval(vuT);vuT=setInterval(()=>{
+   Mic.read();$('vu').style.clipPath=`inset(0 ${100-Mic.level*100}% 0 0)`;Scene.levels(Mic.level,demoLevel());
+   if(demo&&Mic.onset&&performance.now()-demo.bark<300&&++demo.leak>1)$('vuMsg').textContent='麥克風收得到喇叭的狗叫，會算成你在叫。請戴上耳機。';
+   if(!demo&&!hit&&Mic.level>.35){hit=true;$('vuMsg').textContent='聽到了，很兇！'}
+  },50);
   const ds=Mic.localTest?[]:(await navigator.mediaDevices.enumerateDevices().catch(()=>[])).filter(d=>d.kind==='audioinput');
   $('devWrap').hidden=ds.length<2;$('dev').replaceChildren(...ds.map((d,i)=>new Option(d.label||'麥克風 '+(i+1),d.deviceId)));
   const cur=Mic.stream?.getAudioTracks()[0]?.getSettings().deviceId;if(cur)$('dev').value=cur;
  });
 }
-function endCheck(v){clearInterval(vuT);if(v)store.set('checked',true);const f=micDone;micDone=null;f?.(v)}
+function endCheck(v){clearInterval(vuT);demo=null;Sfx.hush();if(v)store.set('checked',true);const f=micDone;micDone=null;f?.(v)}
 $('sens').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;Mic.sens=b.dataset.s;store.set('sens',Mic.sens);drawSens()};
 $('dev').onchange=async e=>{Mic.device=e.target.value;store.set('dev',Mic.device);Mic.stop();try{await Mic.start()}catch(x){endCheck(false);goHome(micErr(x))}};
-$('phones').onchange=e=>{phones=e.target.checked;store.set('phones',phones)};
+$('phones').onchange=async e=>{
+ phones=e.target.checked;store.set('phones',phones);demo=null;Sfx.hush();if(!phones)return;
+ await Sfx.voice(next()[0]);if(phones&&!$('mic').hidden)demo={t:performance.now(),i:0,bark:0,leak:0};
+};
 $('bMicOk').onclick=()=>endCheck(true);$('bMicBack').onclick=()=>endCheck(false);
 $('bMic').onclick=async()=>{if(await ready(true)!==null)goHome()};
 // 回傳 run 編號；被取消時回傳 null
@@ -60,6 +67,23 @@ async function ready(force){
  if(run!==G.run){if(G.phase==='home')Mic.stop();return null}
  if(force||!store.get('checked',false)){if(!await micCheck()){if(run===G.run)goHome();return null}}
  return run===G.run?run:null;
+}
+
+/* ---------- 狗叫聲 ---------- */
+// 左右兩隻的聲線：[體型, 快慢]。照品種，電腦對手另外指定
+const voices=()=>[Scene.DOGS[me.dog].voice,G.opp.v||Scene.DOGS[G.opp.dog].voice],next=()=>Scene.DOGS[(me.dog+1)%Scene.DOGS.length].voice;
+// 對手張嘴的那一刻出聲。對戰中戴耳機才播，不然會被自己的麥克風收進去，算成你在叫；倒數時不計分，大家都聽得到
+Scene.onBark=(side,k,rage,long)=>{
+ if(side!=='R')return;
+ if(demo){demo.bark=performance.now();Sfx.bark(next(),k,{rage:demo.i/DEMO.length,pan:.35})}
+ else if(G.phase==='count'||phones&&G.phase==='fight')Sfx.bark(voices()[1],k,{rage,long,pan:.35});
+};
+// 打開開關時，右邊那隻由小聲叫到暴怒給你聽
+const DEMO=[.25,.4,.55,.75,.95,1];let demo=null;
+function demoLevel(){
+ if(!demo)return 0;
+ const t=(performance.now()-demo.t)/520,i=demo.i=Math.floor(t);if(i>DEMO.length){demo=null;return 0}
+ return(DEMO[i]||0)*Math.min(1,Math.exp((.35-t%1)*7));
 }
 
 /* ---------- 開局 ---------- */
@@ -74,7 +98,7 @@ async function begin(kind,arg){
  }catch(e){console.warn(e);if(G.phase!=='home'&&!Net.conn){if(G.warm){G.warm=false;note('配對斷線了，這場先練習')}else goHome(netErr(e))}}
 }
 function queueUI(){G.phase='setup';G.kind='random';waiting('正在找對手','配到人會自動開始。等的時候可以先暖身。');$('bWarm').hidden=false;const t0=Date.now();secT=setInterval(()=>$('waitSec').textContent=`已等 ${Math.round((Date.now()-t0)/1000)} 秒`,1000)}
-function startBot(lv){G.kind='bot';G.lv=lv;G.gone=false;G.opp={name:BOTS[lv].n,dog:BOTS[lv].d};countdown()}
+function startBot(lv){G.kind='bot';G.lv=lv;G.gone=false;G.opp={name:BOTS[lv].n,dog:BOTS[lv].d,v:BOTS[lv].v};countdown()}
 $('bWarm').onclick=()=>{G.warm=true;startBot(1)};
 Net.onOpen=()=>{
  // 暖身打到一半配到人：丟掉那場，直接換真人
@@ -93,7 +117,7 @@ Net.onMsg=m=>{
   case'full':if(!G.oppReady)goHome('這個房間已經滿了。');break;
   case'ready':G.opp={name:clean(m.n)||'對手',dog:Math.floor(num(m.d,Scene.DOGS.length-1))};if(G.opp.name===myName())G.opp.name='對面'+G.opp.name;G.oppReady=true;if(Net.isHost&&G.phase==='paired'){Net.send({t:'count'});countdown()}break;
   case'count':if(!Net.isHost&&(G.phase==='paired'||G.phase==='result'))countdown();break;
-  case'lv':{const b=num(m.b,999);if(b>G.oB&&G.phase==='fight')oppBark();G.oB=b;G.o=num(m.v,1);break}
+  case'lv':G.oB=num(m.b,999);G.o=num(m.v,1);break;
   case'state':if(!Net.isHost&&G.phase==='fight'){G.p=-num(m.p+WIN,2*WIN)+WIN;G.time=num(m.time,LIMIT)}break;
   case'end':if(!Net.isHost&&G.phase==='fight'){G.p=-num(m.p+WIN,2*WIN)+WIN;finish(-Math.sign(+m.w||0))}break;
   case'again':G.oppAgain=true;if(!G.meAgain&&G.phase==='result')$('resMsg').textContent=G.opp.name+'想再吵一次！';tryAgain();break;
@@ -101,7 +125,6 @@ Net.onMsg=m=>{
  }
 };
 function tryAgain(){if(Net.isHost&&G.meAgain&&G.oppAgain&&G.phase==='result'){Net.send({t:'count'});countdown()}}
-function oppBark(){if(phones)Sfx.play('bark',.85+G.o*.3,.15+G.o*.5,.4)}
 let toastT;function toast(s){const t=$('toast');t.hidden=true;void t.offsetWidth;t.textContent=s;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,1600)}
 let noteT=0;function note(s,ms=1000){$('call').textContent=s;noteT=performance.now()+ms}
 
@@ -110,9 +133,9 @@ async function countdown(){
  Object.assign(G,{phase:'count',p:0,time:LIMIT,m:0,o:0,bestM:0,bestO:0,oB:0,leadM:0,leadO:0,side:0,meAgain:false,oppAgain:false});
  Mic.resetRound();pk.l=pk.r=0;$('nameL').textContent=myName();$('nameR').textContent=G.opp.name;
  Scene.pick('L',me.dog);Scene.pick('R',G.opp.dog);Scene.faces($('pL'),$('pR'));
- show(null);Scene.mode('fight');note(G.warm?'暖身中，配到人會自動切換':'一聲一聲叫，記得換氣',4200);hud();
+ voices().forEach(v=>Sfx.voice(v[0]));show(null);Scene.mode('fight');note(G.warm?'暖身中，配到人會自動切換':'一聲一聲叫，記得換氣',4200);hud();
  const c=$('count');c.hidden=false;c.className='';
- for(const n of ['3','2','1']){c.textContent=n;Sfx.play('grunt',1.2-n*.12);await wait(800);if(run!==G.run)return}
+ for(const n of ['3','2','1']){c.textContent=n;if(n==='2')Scene.bark('R',...G.kind==='bot'?[[.5],[.72,.4],[1,.85]][G.lv]:[.8,.3]);else Sfx.play('grunt',1.2-n*.12);await wait(800);if(run!==G.run)return} // 對手先嗆一聲
  c.textContent='吵！';setTimeout(()=>{if(run===G.run&&G.phase==='fight')c.hidden=true},600);
  G.phase='fight';Mic.resetRound();Object.assign(bot,{v:0,until:0,on:false,n:0});let last=performance.now();
  G.tick=setInterval(()=>{const now=performance.now(),dt=Math.min(1,(now-last)/1000);last=now;step(dt)},50);
@@ -120,12 +143,13 @@ async function countdown(){
 const bot={v:0,until:0,on:false,goal:0,n:0};
 function botLevel(dt){
  const n=performance.now(),b=BOTS[G.lv];
- if(n>bot.until){bot.on=!bot.on;if(bot.on){bot.n++;bot.goal=b.lo+Math.random()*(b.hi-b.lo);bot.until=n+180+Math.random()*260;G.oB=bot.n;oppBark()}else bot.until=n+b.rest*(.35+Math.random())}
+ if(n>bot.until){bot.on=!bot.on;if(bot.on){bot.n++;bot.goal=b.lo+Math.random()*(b.hi-b.lo);bot.until=n+180+Math.random()*260;G.oB=bot.n}else bot.until=n+b.rest*(.35+Math.random())}
  if(bot.on)bot.v+=(bot.goal-bot.v)*Math.min(1,dt*18);else bot.v*=Math.exp(-dt/.35);
  return bot.v;
 }
 function step(dt){
  G.m=Mic.read();if(G.kind==='bot')G.o=botLevel(dt);else Net.send({t:'lv',v:+G.m.toFixed(3),b:Mic.barks});
+ if(G.o<.3)Sfx.hush(.05,5);
  G.bestM=Math.max(G.bestM,G.m);G.bestO=Math.max(G.bestO,G.o);
  const d=G.m-G.o,s=Math.max(G.m,G.o)>GATE&&Math.abs(d)>EDGE?Math.sign(d):0;
  if(s>0)G.leadM+=dt;if(s<0)G.leadO+=dt;
@@ -164,7 +188,9 @@ function hud(){
 async function finish(w){
  const run=G.run;clearInterval(G.tick);G.phase='ko';w=w||0;const ko=Math.abs(G.p)>=WIN-.15;
  const c=$('count');c.className='word';c.textContent=w?(ko?'吠倒！':'時間到'):'平手';c.hidden=false;$('call').textContent='';
- Scene.mode(ko&&w?'ko':'end',w>0?'L':w<0?'R':null);Sfx.play(w<0?'grunt':'bark',w<0?.7:1);
+ Scene.mode(ko&&w?'ko':'end',w>0?'L':w<0?'R':null);
+ // 贏的那隻補最後一聲。這時已經不計分，沒戴耳機也可以播
+ if(w)Sfx.bark(voices()[w>0?0:1],1,{rage:+ko,pan:-w*.35});else{Sfx.hush();Sfx.play('grunt',.7)}
  if(navigator.vibrate)navigator.vibrate(ko?[120,60,200]:80);
  // 只有真人對戰算戰績
  if(G.kind==='net'&&w){if(w>0){rec.w++;rec.s++;rec.best=Math.max(rec.best,rec.s)}else{rec.l++;rec.s=0}store.set('rec',rec)}

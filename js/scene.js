@@ -172,7 +172,7 @@ function frame(ms){
   if(mood==='ko'&&!quiet){ // 四腳朝天飛出去，轉圈
    const X=xs[i]-dir*k*W*.34,Y=y-Math.sin(Math.min(1,k/1.2)*Math.PI)*H*.34;d.x=-dir*W*.45;put(d,X,Y,s,dir,p,-dir*k*8.5);continue}
   const walk=mode==='end'&&Math.abs(d.x)>4,o=put(d,xs[i]+d.x,y-(walk?Math.abs(Math.sin(t*13))*7*unit:0),s,dir,p);
-  if(p.bark){shout(o,dir,p.bark,d.act.rage,p.long);if(fight&&!quiet){const q=i?L:R;q.act.flinch(p.bark);q.x+=dir*p.bark*20*unit}if(!quiet)jolt=Math.max(jolt,p.bark*p.bark*(fight||ko?9:0))}
+  if(p.bark){shout(o,dir,p.bark,d.act.rage,p.long);api.onBark?.(i?'R':'L',p.bark,d.act.rage,p.long);if(fight&&!quiet){const q=i?L:R;q.act.flinch(p.bark);q.x+=dir*p.bark*20*unit}if(!quiet)jolt=Math.max(jolt,p.bark*p.bark*(fight||ko?9:0))}
   if(p.land>.55&&!quiet)dust(xs[i],y,s,dir,p.land);
  }
  // 對戰列的大頭貼：兩邊輪流更新，每秒約 10 張，跟背景錯開
@@ -209,7 +209,9 @@ function card({title,slogan,nameL,nameR,win,sub}){
 // 選角用的大頭貼，不會動。畫布大小跟著實際顯示的大小
 function portrait(c,i,a=0,flip=false){c.width=c.height=Math.round((c.clientWidth||84)*Math.min(2,devicePixelRatio||1));Dogs.bust(c,i,Dogs.still(a),flip?R.collar:L.collar,flip)}
 function confetti(){if(!calm.matches)for(let i=0;i<70;i++)bits.push({k:'c',x:Math.random()*W,y:-20-Math.random()*H*.5,vx:(Math.random()-.5)*50,vy:90+Math.random()*80,life:3+Math.random()*2.5,s:4+Math.random()*5,r:Math.random()*6,c:['#e8892b','#ffd35c','#3f7fc4','#d8573c','#59b95a'][i%5]})}
-return{DOGS:LIST,card,portrait,
+const api={DOGS:LIST,card,portrait,
+ // 有狗張嘴的那一刻會呼叫 onBark(哪一邊, 力道, 怒氣, 是不是長音)；bark() 讓某一邊叫一聲
+ onBark:null,bark(side,k,rage=0){const a=(side==='L'?L:R).act;a.rage=Math.max(a.rage,rage);a.bark(k)},
  // 對戰列的兩個大頭貼，之後會跟著音量即時變表情
  faces(l,r){faces=[l,r];portrait(l,L.i,.15);portrait(r,R.i,.15,true)},
  pick(side,i){const d=side==='L'?L:R,n=LIST[i]?i:0;if(n!==d.i&&mode==='idle')d.act.hop();d.i=n},
@@ -220,4 +222,5 @@ return{DOGS:LIST,card,portrait,
   if(m!=='fight'){L.v=R.v=0;if(m!=='ko')bits=[];if(m==='end'&&w==='L')confetti()}
   if(m!=='end')L.x=R.x=0;
  }};
+return api;
 })();
