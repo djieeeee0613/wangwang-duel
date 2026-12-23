@@ -297,14 +297,14 @@ function draw(g,d,p,{collar='#c8322b',z=1,bust=false}={}){
  const leg=(ox,oy,foot)=>N=>N.map(q=>{const x=q[0]+ox,y=q[1]+oy,w=ss(-q[1],6,60),b=base(x,y),r=D(x,y);return[lerp(b[0]+foot[0],r[0],w),lerp(b[1]+foot[1],r[1],w),q[2],q[3]]});
  const fl=d.fluff||0,ch=d.chest||0,hk=p.bristle,FORE=(d.fore||BODY.fore)(d.boot||0),HIND=(d.hind||BODY.hind)(d.boot||0,fl);
  const [nf,ff,nh,fh]=p.feet,Lnf=leg(0,0,nf),Lff=leg(25,-4,ff),Lnh=leg(0,0,nh),Lfh=leg(27,-4,fh);
- // 填底色，再裁切一次把花紋和陰影一起畫上去；遠側的腿比較暗，也不用畫身體的花紋
+ // 花紋：b 在身體上，h、f 只在後腿、前腿上
  const coatB=(d.coat||[]).filter(c=>c[2]==='b').map(([c,N])=>[shape(B(N)),C[c]||c]);
- const paint=(q,w,L,shade,far)=>{const tone=far?dim:c=>c;fill(q,tone(C.fur));within(q,()=>{if(!far)for(const [k,c] of coatB)fill(k,c);if(w!=='b')for(const [c,N,v] of d.coat||[])if(v===w)fill(shape(L(N)),tone(C[c]||c));shade()})};
+ const coat=(w,L,tone=c=>c)=>{for(const [c,N,v] of d.coat||[])if(v===w)fill(shape(L(N)),tone(C[c]||c))};
  const toes=(L,x0)=>{for(const x of [x0,x0+9])ink(g,L([[x-1,-9],[x+1,-4],[x,-.5]]),lw*.62,LN,.5,.3)};
 
  if(!bust){
- // 遠側兩條腿
- {const Q=[[shape(Lfh(HIND)),Lfh,'h'],[shape(Lff(FORE)),Lff,'f']];lines(Q.map(q=>q[0]));for(const [q,L,w] of Q)paint(q,w,L,()=>form(q,.7),true)}
+ // 遠側兩條腿比較暗
+ {const Q=[[shape(Lfh(HIND)),Lfh,'h'],[shape(Lff(FORE)),Lff,'f']];lines(Q.map(q=>q[0]));for(const [q,L,w] of Q){fill(q,dim(C.fur));within(q,()=>{coat(w,L,dim);form(q,.7)})}}
  toes(Lff,43);toes(Lfh,-55);
  // 尾巴：一節一節接起來，末端甩得比較大
  const T=d.tail,n=T.a.length,[ax,ay]=T.at||[-75,-97],K=[D(ax-(T.over?14*p.tuck:0),ay)],down=T.down||[142,112,88,60,28,4];
@@ -316,15 +316,18 @@ function draw(g,d,p,{collar='#c8322b',z=1,bust=false}={}){
   // 捲尾：補一條往內收的線，看得出是捲起來的
   if(T.over&&p.tuck<.5)ink(g,r.slice(1,n).reverse().map((q,i)=>[q[0]+1,q[1]+1]),lw*.75,LN,.6,0)};
  const ahead=T.over&&p.tuck<.5;if(!ahead)plume();
- // 近側：身體和兩條腿先一起描外框，再各自填色
+ // 近側：身體和兩條腿一起描外框、填底色、上花紋，重疊的地方才不會露出接縫
  const torso=shape(B((d.torso||BODY.torso)(ch,fl,hk))),hind=shape(Lnh(HIND)),fore=shape(Lnf(FORE));
- lines([torso,hind,fore]);
- paint(torso,'b',B,()=>{
+ const body=new Path2D(),rest=new Path2D();for(const q of [torso,hind,fore])body.addPath(q);
+ lines([body]);fill(body,C.fur);if(coatB.length)within(body,()=>{for(const [k,c] of coatB)fill(k,c)});
+ // 身體的陰影避開兩條腿
+ rest.rect(-600,-600,1200,1200);rest.addPath(hind);rest.addPath(fore);
+ within(torso,()=>{g.clip(rest,'evenodd');
   // 炸毛時背上那條毛色變深
   if(hk>.05&&!d.noridge){g.globalAlpha=hk*.8;fill(shape(B([[-100,-130,1],[40,-150,1],[34,-118],[14,-104,0,F(3,7,.7,21)],[-14,-98,0,F(3,8,.7,22)],[-46,-97,0,F(3,8,.7,23)],[-78,-90]])),mix(C.fur,C.dark,.75));g.globalAlpha=1}
   form(torso,1.25)});
- paint(hind,'h',Lnh,()=>rim(hind,4,-7,SH));
- paint(fore,'f',Lnf,()=>rim(fore,5,-4,SH));
+ within(hind,()=>{coat('h',Lnh);rim(hind,4,-7,SH)});
+ within(fore,()=>{coat('f',Lnf);rim(fore,5,-4,SH)});
  if(ahead)plume();
  // 肌肉和毛流的線，只畫半截讓它收掉
  for(const [P,w,e] of d.marks||BODY.marks)ink(g,B(P),lw*w,LN,0,e);
@@ -436,7 +439,7 @@ function draw(g,d,p,{collar='#c8322b',z=1,bust=false}={}){
 
   brow();d.top?.({g,p,U,J,Jw,lw,LN,SH,HI,C,line,fill,within,rim});
   // 青筋：額頭上方，疊在耳朵上面
-  const vn=ss(a,.62,.92);if(vn>.05){const [vx,vy]=d.vein||[-2,-53],k=.62+vn*.48;g.save();g.globalAlpha=ss(vn,.05,.3);g.translate(vx,vy);g.scale(k,k);g.rotate(.2+Math.sin(t*20)*.05);for(const [c,w] of [[INK,8],['#f0342a',4.6]])for(let i=0;i<4;i++){g.rotate(Math.PI/2);const q=new Path2D();q.moveTo(3.5,13);q.quadraticCurveTo(3.5,3.5,13,3.5);g.strokeStyle=c;g.lineWidth=w;g.stroke(q)}g.restore()}
+  const vn=ss(a,.62,.92);if(vn>.01){const [vx,vy]=d.vein||[-2,-53],k=Math.sqrt(vn)*1.1;g.save();g.translate(vx,vy);g.scale(k,k);g.rotate(.2+Math.sin(t*20)*.05);for(const [c,w] of [[INK,8],['#f0342a',4.6]])for(let i=0;i<4;i++){g.rotate(Math.PI/2);const q=new Path2D();q.moveTo(3.5,13);q.quadraticCurveTo(3.5,3.5,13,3.5);g.strokeStyle=c;g.lineWidth=w;g.stroke(q)}g.restore()}
   tear(d.eyes.n,0);
  });
 

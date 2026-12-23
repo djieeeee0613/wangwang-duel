@@ -125,7 +125,7 @@ table u i{display:block;height:100%;background:var(--l);border-right:2px solid v
 #breath{display:flex;align-items:center;gap:7px;height:44px;padding:0 14px 0 10px;background:var(--cream);border:3px solid var(--ink);border-radius:22px;font-size:15px;white-space:nowrap}
 #breath div{width:min(24vw,200px);height:14px;border:2.5px solid var(--ink);border-radius:8px;background:#e3d5bb;overflow:hidden}#air{display:block;height:100%;width:100%;background:#69b957}#air.low{background:var(--hot)}
 #foot button{width:auto;min-height:44px;font-size:15px;padding:4px 13px;gap:5px;border-radius:22px;white-space:nowrap}
-#count{position:fixed;inset:0;display:grid;place-items:center;font-size:min(34vw,200px);color:var(--sun);-webkit-text-stroke:18px var(--ink);paint-order:stroke fill;filter:drop-shadow(0 8px 0 var(--ink));pointer-events:none}
+#count{position:fixed;inset:0;display:grid;place-items:center;font-size:min(34vw,200px,36vh);color:var(--sun);-webkit-text-stroke:18px var(--ink);paint-order:stroke fill;filter:drop-shadow(0 8px 0 var(--ink));pointer-events:none}
 #count.word{font-size:min(22vw,140px,25vh);color:#fff;align-items:start;padding-top:max(100px,14vh);line-height:1.2}
 #toast{position:fixed;top:38%;left:50%;transform:translateX(-50%);font-size:84px;z-index:5;pointer-events:none;animation:pop 1.6s both}
 @keyframes pop{0%{scale:.2}20%{scale:1.2}30%{scale:1}80%{opacity:1}100%{opacity:0}}

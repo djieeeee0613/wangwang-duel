@@ -25,7 +25,7 @@ function put(d,x,y,s,dir,p,rot=0){
  const at=([a,b])=>[x+dir*a*(1-sq)*s,y+(dy+b*(1+sq))*s];return{mouth:at(d.o.mouth),head:at(d.o.head),s};
 }
 // 巷弄：兩戶人家隔著一道籬笆。越吵天色越紅、鄰居開燈探頭、鳥飛走
-let away=0,foot=innerWidth<700?.955:.87;
+let away=0,foot=innerWidth<700?1-20/innerHeight:.87,seat=null;
 function box(c,x,y,w,h,r=0,l=3){blob(c,()=>g.roundRect(x,y,w,h,r),l)}
 // 樓層尺寸 u、房子寬 hw、地面高度 y
 const town=()=>{const u=Math.min(H*.17,130);return{y:H*.78,u,hw:Math.max(W*.24,Math.min(W*.3,u*2.2))}};
@@ -130,11 +130,11 @@ function backdrop(t){
  if(key!==backOf||tick%(lite===1?3:2)===0){if(key!==backOf){backOf=key;c.width=(W+EDGE*2)*d;c.height=(H+EDGE*2)*d}g=back;g.setTransform(d,0,0,d,EDGE*d,EDGE*d);try{background(t)}finally{g=keep}}
  g.drawImage(c,-EDGE,-EDGE,c.width/d,c.height/d);
 }
-// 對戰時跑不動（一秒不到 50 格）就讓兩隻狗輪流重畫；省了也沒變快，代表是螢幕本來就慢，改回來
-let lite=0,span=0,laps=0,before=0;
+// 對戰時跑不動（一秒不到 55 格）就讓兩隻狗輪流重畫；試兩次都沒變快，代表是螢幕本來就慢，改回來
+let lite=0,span=0,laps=0,before=0,fails=0;
 function pace(dt){
- if(lite<0||dt>.2)return;span+=dt;if(++laps<45)return;const avg=span/laps;span=laps=0;
- if(!lite){if(avg>.02){lite=1;before=avg}}else if(before){if(avg>before*.88)lite=-1;before=0}
+ if(lite<0||dt>.2)return;span+=dt;if(++laps<36)return;const avg=span/laps;span=laps=0;
+ if(!lite){if(avg>.0182){lite=1;before=avg}}else if(before){if(avg>.0182&&avg>before*.96)lite=++fails>1?-1:0;before=0}
 }
 let last=0;
 function frame(ms){
@@ -149,12 +149,14 @@ function frame(ms){
  if(!quiet){const k=(fight?heat*heat*11:0)+jolt;const d=g.getTransform().a,q=()=>Math.round((Math.random()-.5)*k*d)/d;g.translate(q(),q())}
  backdrop(t);
  const unit=Math.min(W/(W<700?530:540),H/480,1.5),gap=W*(W<700?.335:.25);
- // 有面板時兩隻狗往外站，臉才不會被擋住
- const near=Math.min(gap,270*unit),far=Math.max(near,Math.min(W/2-105*unit,215+165*unit));
- off=lerp(off||far,fight||ko?near:far,ease(7));
- foot=lerp(foot,fight||ko||W>=700?.87:.955,ease(7));const y=H*foot,xs=[W/2-off,W/2+off];
+ foot=lerp(foot,fight||ko||W>=700?.87:1-20/H,ease(7));const y=H*foot;
+ // 有面板時臉不能被擋住：站在面板兩邊，太窄就縮小站到面板下面，都放不下就先在畫面外等
+ if(tick%12===1){const e=document.querySelector('main>.panel:not([hidden])')?.getBoundingClientRect();seat=e&&!fight&&!ko?[e.left,e.bottom]:null}
+ const near=Math.min(gap,270*unit),beside=seat?(seat[0]-10)/240:9,below=seat?(y-seat[1]-16)/236:9,best=Math.max(beside,below),fit=fight||ko?9:Math.max(.3,best);
+ const far=best<.2?W/2+150*unit:below>beside?W*.255:Math.min(W/2-(seat?seat[0]/2-8*Math.min(unit,fit):105*unit),215+165*unit);
+ off=lerp(off||far,fight||ko?near:far,ease(7));const xs=[W/2-off,W/2+off];
  // 叫得越大聲越大隻；頭不能頂到對戰列，兩張臉也不能疊在一起
- const cap=(y-(H<480?80:W<700?126:116))/272,size0=fight||ko?Math.min(unit*.9,cap/1.65):unit*.9,grow=fight?Math.min(.85,cap/size0-1):.15;
+ const cap=(y-(H<480?80:W<700?126:116))/272,size0=fight||ko?Math.min(unit*.9,cap/1.65):Math.min(unit*.9,mode==='end'?fit/1.13:fit),grow=fight?Math.min(.85,cap/size0-1):.15;
  const [wl,wr]=[L,R].map(d=>size0*(1+d.v*grow)),room=fight?Math.min(1,(2*off+W*.02)/156/(wl+wr)):1;
  const order=L.v<R.v?[[L,0],[R,1]]:[[R,1],[L,0]];
  for(const [d,i] of order){
@@ -162,7 +164,7 @@ function frame(ms){
   // 贏的那隻先補最後一聲再笑
   const mood=(mode==='end'||ko)&&winner?(won?(ko&&k<.45?'':'win'):ko?'ko':'lose'):'';
   const p=d.p=d.act.step(dt,d.v,mood,{d:LIST[d.i],base:fight?.2:0,quiet});
-  const s=d.s=lerp(d.s,(i?wr:wl)*room*(mood==='win'?1.13:mood==='lose'?.82:1),ease(9));
+  const s=d.s=lerp(d.s,Math.min(fit,(i?wr:wl)*room*(mood==='win'?1.13:mood==='lose'?.82:1)),ease(9));
   if(mood==='ko'&&!quiet){ // 四腳朝天飛出去，轉圈
    const X=xs[i]-dir*k*W*.34,Y=y-Math.sin(Math.min(1,k/1.2)*Math.PI)*H*.34;d.x=-dir*W*.45;put(d,X,Y,s,dir,p,-dir*k*8.5);continue}
   const walk=mode==='end'&&Math.abs(d.x)>4,o=put(d,xs[i]+d.x,y-(walk?Math.abs(Math.sin(t*13))*7*unit:0),s,dir,p);
