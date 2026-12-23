@@ -160,11 +160,15 @@ function frame(ms){
  const [wl,wr]=[L,R].map(d=>size0*(1+d.v*grow)),room=fight?Math.min(1,(2*off+W*.02)/156/(wl+wr)):1;
  const order=L.v<R.v?[[L,0],[R,1]]:[[R,1],[L,0]];
  for(const [d,i] of order){
-  const dir=i?-1:1,k=ko?t-koAt:0,won=winner&&(winner==='L')===(i===0);
   // 贏的那隻先補最後一聲再笑
-  const mood=(mode==='end'||ko)&&winner?(won?(ko&&k<.45?'':'win'):ko?'ko':'lose'):'';
-  const p=d.p=d.act.step(dt,d.v,mood,{d:LIST[d.i],base:fight?.2:0,quiet});
-  const s=d.s=lerp(d.s,Math.min(fit,(i?wr:wl)*room*(mood==='win'?1.13:mood==='lose'?.82:1)),ease(9));
+  const won=winner&&(winner==='L')===(i===0),mood=d.mood=(mode==='end'||ko)&&winner?(won?(ko&&t-koAt<.45?'':'win'):ko?'ko':'lose'):'';
+  d.p=d.act.step(dt,d.v,mood,{d:LIST[d.i],base:fight?.2:0,quiet});
+  d.s=lerp(d.s,Math.min(fit,(i?wr:wl)*room*(mood==='win'?1.13:mood==='lose'?.82:1)),ease(9));
+ }
+ // 同時往前撲的時候各退一點，鼻子才不會疊在一起
+ const nose=d=>Dogs.reach(LIST[d.i],d.p)*d.s,clash=ko?0:Math.max(0,nose(L)+nose(R)+10*unit-2*off-R.x+L.x)/2;xs[0]-=clash;xs[1]+=clash;
+ for(const [d,i] of order){
+  const dir=i?-1:1,k=ko?t-koAt:0,{p,s,mood}=d;
   if(mood==='ko'&&!quiet){ // 四腳朝天飛出去，轉圈
    const X=xs[i]-dir*k*W*.34,Y=y-Math.sin(Math.min(1,k/1.2)*Math.PI)*H*.34;d.x=-dir*W*.45;put(d,X,Y,s,dir,p,-dir*k*8.5);continue}
   const walk=mode==='end'&&Math.abs(d.x)>4,o=put(d,xs[i]+d.x,y-(walk?Math.abs(Math.sin(t*13))*7*unit:0),s,dir,p);

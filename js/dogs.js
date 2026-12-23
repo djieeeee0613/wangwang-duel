@@ -273,6 +273,8 @@ function actor(seed=0){
 
 /* ---------- 畫 ---------- */
 const headAt=d=>[(58+(d.hx||0))*(d.len||1),-156+(d.hy||0)+44*(1-(d.leg||1))];
+// 鼻尖離腳底中央多遠：面對面時用來保持距離，鼻子才不會疊在一起
+const reach=(d,p)=>(d.size||1)*(headAt(d)[0]+p.lean*1.15+p.hx+(d.hs||1)*p.hs*((d.nose[0]+d.nose[2])*Math.cos(p.hr)-d.nose[1]*Math.sin(p.hr)))*(1-(p.sq||0));
 // 原點在腳底中央、面向右；z 是畫到螢幕上的倍率，放大時外框不跟著等比變粗
 // 回傳頭部中心和嘴巴位置
 function draw(g,d,p,{collar='#c8322b',z=1,bust=false}={}){
@@ -497,5 +499,5 @@ function bust(c,i,p,collar,flip){
  draw(g,d,{...p,lean:0,crouch:0,lift:0,hx:0,hy:p.hy*.4,heat:0},{collar,z,bust:true});
 }
 
-return{LIST,draw,still,actor,bust,mix,lerp,cl};
+return{LIST,draw,still,actor,bust,reach,mix,lerp,cl};
 })();
