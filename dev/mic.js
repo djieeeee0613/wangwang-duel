@@ -1,0 +1,8 @@
+const {open,page}=require('./lib');(async()=>{const b=await open(['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream']);
+const p=await page(b,{},'');await p.evaluate(()=>localStorage.removeItem('gbkf-checked'));
+await p.evaluate(()=>{const A=new AudioContext(),o=A.createOscillator(),de=A.createMediaStreamDestination();window.gn=A.createGain();gn.gain.value=.001;o.connect(gn).connect(de);o.start();navigator.mediaDevices.getUserMedia=async()=>de.stream});
+await p.click('#bots button');await p.waitForFunction(()=>!$('mic').hidden);await p.waitForTimeout(300);await p.screenshot({path:'mic.png'});await p.click('#sens [data-s=quiet]');console.log('sens',await p.evaluate(()=>Mic.sens));await p.click('#sens [data-s=normal]');await p.click('#bMicOk');await p.waitForFunction(()=>G.phase==='fight');
+console.log(JSON.stringify(await p.evaluate(async()=>{const amp=async(v,ms)=>{gn.gain.value=v;await wait(ms)};for(let i=0;i<4;i++){await amp(.3,220);await amp(.0005,280)}const short=[Mic.barks,Mic.air,G.bestM];await amp(.3,2300);const long=[Mic.barks,Mic.air,G.m];const q={};for(const s of Object.keys(SENS)){Mic.sens=s;await amp(.01,150);q[s]=Mic.raw()}return{floor:Mic.floor,short,long,q}})));
+await p.click('#bQuit');console.log('mic released',await p.evaluate(()=>Mic.stream===null));
+const c=await b.newContext();const d=await c.newPage();await d.goto('http://localhost:5181/');await d.evaluate(()=>{navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('','NotAllowedError')}});await d.click('#bRandom');await d.waitForTimeout(300);console.log('denied:',await d.textContent('#homeMsg'));
+await b.close()})();

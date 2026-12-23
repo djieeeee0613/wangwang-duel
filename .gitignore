@@ -1,2 +1,8 @@
 .claude/
 .DS_Store
+
+dev/node_modules/
+dev/package-lock.json
+dev/*.png
+dev/*.jpg
+dev/*.log

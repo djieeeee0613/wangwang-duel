@@ -3,56 +3,108 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>汪汪對決｜看誰叫得兇</title>
-<meta name="description" content="用麥克風比誰叫得大聲的雙人狗狗吵架遊戲">
+<title>隔壁狂吠｜用麥克風吵贏對面那隻狗</title>
+<meta name="description" content="免下載的雙人聲控遊戲。對著麥克風叫，看誰先吠倒誰。">
+<meta property="og:title" content="隔壁狂吠">
+<meta property="og:description" content="對著麥克風叫，看誰先吠倒誰。免下載，開網頁就能吵。">
+<meta name="theme-color" content="#8fd0e8">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐶</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <canvas id="cv" aria-hidden="true"></canvas>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-fight" viewBox="0 0 24 24"><path d="M3 5h10v7H8l-3 3v-3H3zM21 10v7h-2v3l-3-3h-5v-2"/></symbol><symbol id="i-door" viewBox="0 0 24 24"><path d="M5 21V3h11v18M3 21h18M12.500 12v1"/></symbol><symbol id="i-go" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></symbol><symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol><symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19zM13 7l4 4"/></symbol><symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14A8.500 8.500 0 1 1 10 4a7 7 0 0 0 10 10z"/></symbol><symbol id="i-house" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M6 9v11h12V9M10 20v-6h4v6"/></symbol><symbol id="i-horn" viewBox="0 0 24 24"><path d="M4 10v4h3l9 5V5l-9 5zM19 9a4 4 0 0 1 0 6"/></symbol><symbol id="i-send" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7"/></symbol><symbol id="i-pic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M4 17l5-5 4 4 3-3 4 4"/><circle cx="15.500" cy="8.500" r="1.200"/></symbol><symbol id="i-redo" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2-5l2 2M19 4v5h-5"/></symbol><symbol id="i-out" viewBox="0 0 24 24"><path d="M10 4H4v16h6M9 12h11M16 8l4 4-4 4"/></symbol><symbol id="i-wind" viewBox="0 0 24 24"><path d="M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7"/></symbol><symbol id="i-phones" viewBox="0 0 24 24"><path d="M4 16v-3a8 8 0 0 1 16 0v3M4 14h3v6H4zM17 14h3v6h-3z"/></symbol><symbol id="paw" viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="5.500" ry="4.500"/><circle cx="4.500" cy="11" r="2.300"/><circle cx="9" cy="6.500" r="2.500"/><circle cx="15" cy="6.500" r="2.500"/><circle cx="19.500" cy="11" r="2.300"/></symbol></svg>
+
 <div id="hud" hidden>
-  <div class="names"><span id="nameL">你</span><span id="clock">45</span><span id="nameR">對手</span></div>
-  <div class="tug" role="img" aria-label="優勢進度條"><i id="tugL"></i><i id="tugR"></i><b></b></div>
-  <div class="secs"><span id="secL">0.0 / 5 秒</span><span id="secR">0.0 / 5 秒</span></div>
+  <canvas id="pL" class="face"></canvas>
+  <div class="mid">
+    <div class="names"><span id="nameL"></span><span id="clock"><b id="clockN">45</b></span><span id="nameR"></span></div>
+    <div class="tug" role="img" aria-label="優勢進度條，把骨頭推到對方那端就贏"><div><i id="tugL"></i><i id="tugR"></i><s></s></div>
+      <svg id="bone" viewBox="0 0 56 32" aria-hidden="true"><path d="M14 11h28c-3-7 7-11 9-4 7 0 6 9 1 9 5 0 6 9-1 9-2 7-12 3-9-4H14c3 7-7 11-9 4-7 0-6-9-1-9-5 0-6-9 1-9 2-7 12-3 9 4z"/></svg></div>
+    <div class="secs"><span id="secL"></span><span id="secR"></span></div>
+  </div>
+  <canvas id="pR" class="face"></canvas>
+  <p id="call" aria-live="polite"></p>
 </div>
 <div id="count" hidden aria-live="assertive"></div>
-<div id="meters" hidden><div><i id="mL"></i></div><div><i id="mR"></i></div></div>
+<div id="foot" hidden>
+  <div id="breath"><svg class="ic" aria-hidden="true"><use href="#i-wind"/></svg><span>一口氣</span><div><i id="air"></i></div></div>
+  <button id="bQuit"><svg class="ic" aria-hidden="true"><use href="#i-out"/></svg><span>離開</span></button>
+</div>
+<div id="meters" hidden><div><i id="mL"></i><b id="kL"></b></div><div><i id="mR"></i><b id="kR"></b></div></div>
+<div id="toast" role="status" hidden></div>
 
 <main>
   <section id="home" class="panel">
-    <h1>汪汪對決</h1>
-    <p>對著麥克風叫，叫得比對手大聲，就把進度條推過去。</p>
-    <button id="bRandom" class="big">隨機配對</button>
-    <div class="row"><button id="bCreate">開房間</button><button id="bBot">跟電腦練習</button></div>
-    <form id="fJoin" class="row"><input id="code" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="4 位數房號" aria-label="房號" autocomplete="off" required><button>加入房間</button></form>
-    <p id="homeMsg" class="msg" role="status"></p>
-    <small>聲音只在你的裝置上算音量，不會錄音，也不會傳給對手。</small>
+    <h1 aria-label="隔壁狂吠"><span>隔</span><span>壁</span><span>狂</span><span>吠</span><svg viewBox="0 0 40 60" aria-hidden="true"><path d="M6 20L22 8M8 32h24M6 44l16 12"/></svg></h1>
+    <div class="cols"><div>
+      <div id="dogs" role="radiogroup" aria-label="選一隻狗"></div>
+      <label class="nick"><svg class="ic" aria-hidden="true"><use href="#i-pen"/></svg><input id="nick" maxlength="8" aria-label="你的名字" autocomplete="off"></label>
+      <button id="bRandom" class="big"><svg class="ic" aria-hidden="true"><use href="#i-fight"/></svg><span>找人吵架</span></button>
+    </div><div>
+      <div class="row"><button id="bCreate"><svg class="ic" aria-hidden="true"><use href="#i-door"/></svg><span>開房間</span></button><form id="fJoin"><input id="code" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="房號" aria-label="4 位數房號" autocomplete="off" required><button aria-label="加入房間"><svg class="ic" aria-hidden="true"><use href="#i-go"/></svg></button></form></div>
+      <p class="lab"><span>跟電腦練習</span></p>
+      <div class="row three" id="bots"></div>
+      <p id="homeMsg" class="msg" role="status"></p>
+      <div class="links"><button id="bMic"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg><span>麥克風設定</span></button><span id="record"></span></div>
+    </div></div>
   </section>
+
+  <section id="mic" class="panel" hidden>
+    <h2>叫一聲試試</h2>
+    <div class="cols"><div>
+      <div class="vu"><i id="vu"></i><s></s><b></b></div>
+      <p id="vuMsg">叫到超過白線就算數。</p>
+      <p class="lab"><span>你在哪裡玩</span></p>
+      <div class="row three" id="sens" role="radiogroup" aria-label="音量模式">
+        <button role="radio" data-s="quiet"><svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg><span>小聲</span><small>宿舍、深夜</small></button>
+        <button role="radio" data-s="normal"><svg class="ic" aria-hidden="true"><use href="#i-house"/></svg><span>一般</span><small>家裡</small></button>
+        <button role="radio" data-s="loud"><svg class="ic" aria-hidden="true"><use href="#i-horn"/></svg><span>放聲</span><small>沒有鄰居</small></button>
+      </div>
+    </div><div>
+      <label id="devWrap" hidden>麥克風<select id="dev"></select></label>
+      <label class="chk"><svg class="ic" aria-hidden="true"><use href="#i-phones"/></svg><span>我戴耳機，播放對手的狗叫聲</span><input type="checkbox" id="phones" role="switch"></label>
+      <button id="bMicOk" class="big"><span>可以了</span></button>
+      <button id="bMicBack" class="ghost"><span>返回</span></button>
+      <small class="note">聲音只在你的裝置上算音量，不會錄音，也不會傳給對手。喉嚨不舒服就先休息。</small>
+    </div></div>
+  </section>
+
   <section id="wait" class="panel" hidden>
     <h2 id="waitTitle"></h2>
-    <div id="roomCode" hidden></div>
-    <p id="waitText"></p>
-    <button id="bCopy" hidden>複製邀請連結</button>
-    <button id="bCancel" class="ghost">取消</button>
+    <div id="plate" hidden><span>吵架巷</span><b id="roomCode"></b><span>號</span></div>
+    <div class="paws" aria-hidden="true"><svg><use href="#paw"/></svg><svg><use href="#paw"/></svg><svg><use href="#paw"/></svg><svg><use href="#paw"/></svg><svg><use href="#paw"/></svg></div>
+    <p id="waitText"></p><p id="waitSec"></p>
+    <button id="bCopy" class="big" hidden><svg class="ic" aria-hidden="true"><use href="#i-send"/></svg><span>傳邀請連結</span></button>
+    <button id="bWarm" class="big" hidden><svg class="ic" aria-hidden="true"><use href="#i-fight"/></svg><span>邊等邊跟電腦吵</span></button>
+    <button id="bCancel" class="ghost"><span>取消</span></button>
   </section>
+
   <section id="result" class="panel" hidden>
     <h2 id="resTitle"></h2>
-    <blockquote id="slogan"></blockquote>
-    <p id="resStat"></p>
-    <button id="bAgain" class="big">跟這隻再吵一次</button>
-    <button id="bHome" class="ghost">回主頁面</button>
-    <p id="resMsg" class="msg" role="status"></p>
+    <div class="cols"><div>
+      <blockquote id="slogan"></blockquote>
+      <table><thead><tr><th id="tL"></th><td></td><th id="tR"></th></tr></thead><tbody>
+        <tr><td id="s1L"></td><th>最大聲<u><i id="c1"></i></u></th><td id="s1R"></td></tr>
+        <tr><td id="s2L"></td><th>叫了幾聲<u><i id="c2"></i></u></th><td id="s2R"></td></tr>
+        <tr><td id="s3L"></td><th>壓制秒數<u><i id="c3"></i></u></th><td id="s3R"></td></tr></tbody></table>
+    </div><div>
+      <div id="emo" class="row" aria-label="對對手表示"><button aria-label="拍手">👏</button><button aria-label="大笑">😂</button><button aria-label="不服">😤</button><button aria-label="送骨頭">🦴</button></div>
+      <button id="bAgain" class="big"><svg class="ic" aria-hidden="true"><use href="#i-redo"/></svg><span></span></button>
+      <div class="row"><button id="bShare"><svg class="ic" aria-hidden="true"><use href="#i-pic"/></svg><span>存戰報圖</span></button><button id="bHome"><svg class="ic" aria-hidden="true"><use href="#i-house"/></svg><span>回主頁面</span></button></div>
+      <p id="resMsg" class="msg" role="status"></p>
+    </div></div>
   </section>
 </main>
-<script src="vendor/peerjs.min.js"></script>
-<script src="js/slogans.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/net.js"></script>
-<script src="js/scene.js"></script>
-<script src="js/game.js"></script>
+<script src="vendor/peerjs.min.js?v=3"></script>
+<script src="js/slogans.js?v=3"></script>
+<script src="js/audio.js?v=3"></script>
+<script src="js/net.js?v=3"></script>
+<script src="js/scene.js?v=3"></script>
+<script src="js/game.js?v=3"></script>
 </body>
 </html>

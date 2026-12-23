@@ -1,88 +1,207 @@
 const $=id=>document.getElementById(id);
 const WIN=5,LIMIT=45,GATE=.12,EDGE=.05; // 領先幾秒獲勝、時間上限、最低音量、至少要大多少才算贏
-const G={kind:null,phase:'home',p:0,time:LIMIT,me:0,opp:0,meReady:false,oppReady:false,meAgain:false,oppAgain:false,tick:null,best:0,run:0};
-function show(id){for(const s of ['home','wait','result'])$(s).hidden=s!==id;const f=!id;$('hud').hidden=$('meters').hidden=!f}
-function waiting(title,text,code){show('wait');$('waitTitle').textContent=title;$('waitText').textContent=text;$('roomCode').hidden=$('bCopy').hidden=!code;$('roomCode').textContent=code||''}
-function goHome(msg=''){G.run++;clearInterval(G.tick);Net.reset();Mic.stop();G.phase='home';G.kind=null;$('count').hidden=true;Scene.mode('idle');show('home');$('homeMsg').textContent=msg}
+const BOTS=[{n:'奶狗',d:3,lo:.25,hi:.45,rest:900},{n:'看門狗',d:1,lo:.4,hi:.7,rest:600},{n:'巷口老大',d:2,lo:.62,hi:.95,rest:380}];
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('gbkf-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('gbkf-'+k,JSON.stringify(v))}catch{}}};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const me={dog:store.get('dog',0)%Scene.DOGS.length,name:store.get('name','')};
+let rec=store.get('rec',{w:0,l:0,s:0,best:0});
+Mic.sens=store.get('sens','normal') in SENS?store.get('sens','normal'):'normal';Mic.device=store.get('dev','');
+let phones=store.get('phones',false);
+const G={kind:null,warm:false,lv:1,phase:'home',run:0,tick:null,opp:{name:'',dog:1}};
+const PANELS=['home','mic','wait','result'];
+function show(id){for(const s of PANELS)$(s).hidden=s!==id;for(const s of ['hud','meters','foot'])$(s).hidden=!!id}
+const clean=s=>String(s??'').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g,'').trim().slice(0,8);
+const myName=()=>clean(me.name)||Scene.DOGS[me.dog].name;
+
+/* ---------- 主頁 ---------- */
+const lab=(id,s)=>$(id).querySelector('span').textContent=s;
+function face(dog,a,flip){const c=document.createElement('canvas');Scene.portrait(c,dog,a,flip);return c}
+Scene.DOGS.forEach((d,i)=>{const b=document.createElement('button');b.setAttribute('role','radio');b.setAttribute('aria-label',d.name);b.title=d.name;b.append(face(i,0));b.onclick=()=>turn(i-me.dog);$('dogs').append(b)});
+$('dogs').onkeydown=e=>{const n={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(n){e.preventDefault();turn(n);$('dogs').children[me.dog].focus()}};
+BOTS.forEach((o,i)=>{const b=document.createElement('button'),n=document.createElement('span'),p=document.createElement('em');b.dataset.lv=i;n.textContent=o.n;p.setAttribute('aria-label','難度 '+(i+1));for(let k=0;k<3;k++){const x=document.createElement('i');x.className=k<=i?'on':'';p.append(x)}b.append(face(o.d,i*.45,true),n,p);$('bots').append(b)});
+function drawMe(){[...$('dogs').children].forEach((b,i)=>{b.setAttribute('aria-checked',i===me.dog);b.tabIndex=i===me.dog?0:-1});$('nick').placeholder=Scene.DOGS[me.dog].name;Scene.pick('L',me.dog)}
+function turn(n){me.dog=(me.dog+n+Scene.DOGS.length)%Scene.DOGS.length;store.set('dog',me.dog);drawMe()}
+function drawRec(){$('record').textContent=rec.w+rec.l?`${rec.w} 勝 ${rec.l} 敗${rec.s>1?`，${rec.s} 連勝中`:''}`:''}
+let secT=null;
+function waiting(title,text,code){show('wait');$('waitTitle').textContent=title;$('waitText').textContent=text;$('plate').hidden=$('bCopy').hidden=!code;clearInterval(secT);$('waitSec').textContent='';$('roomCode').textContent=code||'';$('bWarm').hidden=true}
+function goHome(msg=''){
+ G.run++;clearInterval(G.tick);clearInterval(vuT);clearInterval(secT);Net.reset();Mic.stop();lock(false);
+ Object.assign(G,{phase:'home',kind:null,warm:false});$('count').hidden=true;
+ Scene.pick('L',me.dog);Scene.pick('R',(me.dog+1)%Scene.DOGS.length);Scene.mode('idle');drawRec();show('home');$('homeMsg').textContent=msg;
+}
+let wl=null;async function lock(on){try{if(on)wl=wl||await navigator.wakeLock?.request('screen');else{await wl?.release();wl=null}}catch{wl=null}}
 const micErr=e=>({NotAllowedError:'麥克風被拒絕了。請在網址列旁的網站設定允許麥克風，再試一次。',NotFoundError:'找不到麥克風，請接上後再試一次。',NotReadableError:'麥克風正被其他程式使用，請關掉後再試一次。',Insecure:'這個網址不能使用麥克風，請用 https 開啟。'}[e.name]||'麥克風無法啟動，請再試一次。');
 const netErr=e=>e.type==='peer-unavailable'?'找不到這個房間，請確認房號。':e.message==='timeout'?'連不上對方，可能是其中一方的網路擋住了連線。換個網路試試。':'連線伺服器沒有回應，請檢查網路後再試一次。';
 
-async function begin(kind,code){
- const run=++G.run;Object.assign(G,{kind,phase:'setup',meReady:false,oppReady:false});
- waiting('準備麥克風','請允許使用麥克風，接著安靜一秒，讓我們量環境音。');
- try{await Mic.start()}catch(e){if(run===G.run)goHome(micErr(e));return}
- if(run!==G.run){if(G.phase==='home')Mic.stop();return}
- if(kind==='bot'){countdown();return}
- try{
-  if(kind==='random'){waiting('正在找對手','等另一隻狗上線。也可以取消後開房間，邀請朋友。');await Net.random()}
-  else if(kind==='create'){waiting('正在開房間','');const c=await Net.openRoom();if(c&&run===G.run&&!Net.conn)waiting('房間開好了','把房號告訴朋友，對方加入就開始。',c)}
-  else{waiting('正在加入房間','房號 '+code);await Net.join(code)}
- }catch(e){console.warn(e);if(run===G.run)goHome(netErr(e))}
+/* ---------- 麥克風檢查：第一次玩一定會經過，之後可從主頁再開 ---------- */
+let vuT=null,micDone=null;
+function drawSens(){for(const b of $('sens').children)b.setAttribute('aria-checked',b.dataset.s===Mic.sens)}
+function micCheck(){
+ return new Promise(async ok=>{
+  micDone=ok;show('mic');drawSens();$('phones').checked=phones;Mic.resetRound();
+  let hit=false;$('vuMsg').textContent=Mic.noisy()?'你這邊有點吵，換個安靜的地方或用耳機麥克風會更準。':'叫到超過白線就算數。';
+  clearInterval(vuT);vuT=setInterval(()=>{Mic.read();$('vu').style.clipPath=`inset(0 ${100-Mic.level*100}% 0 0)`;Scene.levels(Mic.level,0);if(!hit&&Mic.level>.35){hit=true;$('vuMsg').textContent='聽到了，很兇！'}},50);
+  const ds=Mic.localTest?[]:(await navigator.mediaDevices.enumerateDevices().catch(()=>[])).filter(d=>d.kind==='audioinput');
+  $('devWrap').hidden=ds.length<2;$('dev').replaceChildren(...ds.map((d,i)=>new Option(d.label||'麥克風 '+(i+1),d.deviceId)));
+  const cur=Mic.stream?.getAudioTracks()[0]?.getSettings().deviceId;if(cur)$('dev').value=cur;
+ });
 }
-Net.onOpen=()=>{G.phase='paired';waiting('找到對手了','馬上開吵。');Net.send({t:'ready'});G.meReady=true;tryStart()};
+function endCheck(v){clearInterval(vuT);if(v)store.set('checked',true);const f=micDone;micDone=null;f?.(v)}
+$('sens').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;Mic.sens=b.dataset.s;store.set('sens',Mic.sens);drawSens()};
+$('dev').onchange=async e=>{Mic.device=e.target.value;store.set('dev',Mic.device);Mic.stop();try{await Mic.start()}catch(x){endCheck(false);goHome(micErr(x))}};
+$('phones').onchange=e=>{phones=e.target.checked;store.set('phones',phones)};
+$('bMicOk').onclick=()=>endCheck(true);$('bMicBack').onclick=()=>endCheck(false);
+$('bMic').onclick=async()=>{if(await ready(true)!==null)goHome()};
+// 回傳 run 編號；被取消時回傳 null
+async function ready(force){
+ const run=++G.run;G.phase='setup';
+ waiting('準備麥克風','請允許使用麥克風，接著安靜一秒，讓我們量環境音。');
+ try{await Mic.start()}catch(e){if(run===G.run)goHome(micErr(e));return null}
+ if(run!==G.run){if(G.phase==='home')Mic.stop();return null}
+ if(force||!store.get('checked',false)){if(!await micCheck()){if(run===G.run)goHome();return null}}
+ return run===G.run?run:null;
+}
+
+/* ---------- 開局 ---------- */
+async function begin(kind,arg){
+ const run=await ready();if(run===null)return;
+ Object.assign(G,{kind,warm:false,meReady:false,oppReady:false,gone:false});lock(true);
+ if(kind==='bot'){startBot(arg);return}
+ try{
+  if(kind==='random'){queueUI();await Net.random()}
+  else if(kind==='create'){waiting('正在開房間','');const c=await Net.openRoom();if(c&&run===G.run&&!Net.conn)waiting('房間開好了','把房號告訴朋友，對方加入就開始。',c)}
+  else{waiting('正在加入房間','房號 '+arg);await Net.join(arg)}
+ }catch(e){console.warn(e);if(G.phase!=='home'&&!Net.conn){if(G.warm){G.warm=false;note('配對斷線了，這場先練習')}else goHome(netErr(e))}}
+}
+function queueUI(){G.phase='setup';G.kind='random';waiting('正在找對手','配到人會自動開始。等的時候可以先暖身。');$('bWarm').hidden=false;const t0=Date.now();secT=setInterval(()=>$('waitSec').textContent=`已等 ${Math.round((Date.now()-t0)/1000)} 秒`,1000)}
+function startBot(lv){G.kind='bot';G.lv=lv;G.gone=false;G.opp={name:BOTS[lv].n,dog:BOTS[lv].d};countdown()}
+$('bWarm').onclick=()=>{G.warm=true;startBot(1)};
+Net.onOpen=()=>{
+ // 暖身打到一半配到人：丟掉那場，直接換真人
+ G.run++;clearInterval(G.tick);$('count').hidden=true;
+ Object.assign(G,{kind:'net',warm:false,phase:'paired',meReady:true,oppReady:false,gone:false,opp:{name:'對手',dog:1}});
+ Scene.mode('idle');waiting('找到對手了','馬上開吵。');Net.send({t:'ready',n:myName(),d:me.dog});
+};
 Net.onClose=()=>{
- if(G.phase==='result'){$('bAgain').disabled=true;$('resMsg').textContent='對手已經離開了。'}
+ if(G.phase==='result'||G.phase==='ko'){G.gone=true;if(G.phase==='result')goneUI()}
  else if(G.phase!=='home')goHome('對手離線了，這場不算。');
 };
+function goneUI(){$('bAgain').disabled=true;$('emo').hidden=true;$('resMsg').textContent='對手已經離開了。'}
+const num=(v,max)=>Math.max(0,Math.min(max,+v||0));
 Net.onMsg=m=>{
  switch(m.t){
-  case'full':goHome('這個房間已經滿了。');break;
-  case'ready':G.oppReady=true;tryStart();break;
-  case'count':if(!Net.isHost)countdown();break;
-  case'lv':G.opp=Math.max(0,Math.min(1,+m.v||0));break;
-  case'state':if(!Net.isHost&&G.phase==='fight'){G.p=-m.p;G.time=m.time}break;
-  case'end':if(!Net.isHost&&G.phase==='fight'){G.p=-m.p;finish(-m.w)}break;
-  case'again':G.oppAgain=true;if(!G.meAgain)$('resMsg').textContent='對手想再吵一次！';tryAgain();break;
+  case'full':if(!G.oppReady)goHome('這個房間已經滿了。');break;
+  case'ready':G.opp={name:clean(m.n)||'對手',dog:Math.floor(num(m.d,Scene.DOGS.length-1))};if(G.opp.name===myName())G.opp.name='對面'+G.opp.name;G.oppReady=true;if(Net.isHost&&G.phase==='paired'){Net.send({t:'count'});countdown()}break;
+  case'count':if(!Net.isHost&&(G.phase==='paired'||G.phase==='result'))countdown();break;
+  case'lv':{const b=num(m.b,999);if(b>G.oB&&G.phase==='fight')oppBark();G.oB=b;G.o=num(m.v,1);break}
+  case'state':if(!Net.isHost&&G.phase==='fight'){G.p=-num(m.p+WIN,2*WIN)+WIN;G.time=num(m.time,LIMIT)}break;
+  case'end':if(!Net.isHost&&G.phase==='fight'){G.p=-num(m.p+WIN,2*WIN)+WIN;finish(-Math.sign(+m.w||0))}break;
+  case'again':G.oppAgain=true;if(!G.meAgain&&G.phase==='result')$('resMsg').textContent=G.opp.name+'想再吵一次！';tryAgain();break;
+  case'emo':{const e=$('emo').children[Math.floor(num(m.i,3))];if(G.phase==='result')toast(e.textContent);break}
  }
 };
-function tryStart(){if(Net.isHost&&G.meReady&&G.oppReady&&G.phase==='paired'){Net.send({t:'count'});countdown()}}
 function tryAgain(){if(Net.isHost&&G.meAgain&&G.oppAgain&&G.phase==='result'){Net.send({t:'count'});countdown()}}
+function oppBark(){if(phones)Sfx.play('bark',.85+G.o*.3,.15+G.o*.5,.4)}
+let toastT;function toast(s){const t=$('toast');t.hidden=true;void t.offsetWidth;t.textContent=s;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,1600)}
+let noteT=0;function note(s,ms=1000){$('call').textContent=s;noteT=performance.now()+ms}
 
 async function countdown(){
- const run=G.run;G.phase='count';Object.assign(G,{p:0,time:LIMIT,me:0,opp:0,best:0,meAgain:false,oppAgain:false});
- $('nameR').textContent=G.kind==='bot'?'電腦狗':'對手';
- show(null);Scene.mode('fight');hud();$('count').hidden=false;
- for(const n of ['3','2','1']){$('count').textContent=n;Sfx.play('grunt',1.2-n*.12);await new Promise(r=>setTimeout(r,800));if(run!==G.run)return}
- $('count').textContent='吵！';setTimeout(()=>{if(run===G.run)$('count').hidden=true},600);
- G.phase='fight';let last=performance.now();Mic.last=last;Mic.level=0;clearInterval(G.tick);
+ const run=G.run;clearInterval(G.tick);
+ Object.assign(G,{phase:'count',p:0,time:LIMIT,m:0,o:0,bestM:0,bestO:0,oB:0,leadM:0,leadO:0,side:0,meAgain:false,oppAgain:false});
+ Mic.resetRound();pk.l=pk.r=0;Scene.portrait($('pL'),me.dog,.35);Scene.portrait($('pR'),G.opp.dog,.35,true);$('nameL').textContent=myName();$('nameR').textContent=G.opp.name;
+ Scene.pick('L',me.dog);Scene.pick('R',G.opp.dog);
+ show(null);Scene.mode('fight');note(G.warm?'暖身中，配到人會自動切換':'一聲一聲叫，記得換氣',4200);hud();
+ const c=$('count');c.hidden=false;c.className='';
+ for(const n of ['3','2','1']){c.textContent=n;Sfx.play('grunt',1.2-n*.12);await wait(800);if(run!==G.run)return}
+ c.textContent='吵！';setTimeout(()=>{if(run===G.run&&G.phase==='fight')c.hidden=true},600);
+ G.phase='fight';Mic.resetRound();Object.assign(bot,{v:0,until:0,on:false,n:0});let last=performance.now();
  G.tick=setInterval(()=>{const now=performance.now(),dt=Math.min(1,(now-last)/1000);last=now;step(dt)},50);
 }
-const bot={v:0,until:0,target:0};
-function botLevel(dt){const n=performance.now();if(n>bot.until){const bark=bot.target<.2;bot.target=bark?.35+Math.random()*.45:.05;bot.until=n+(bark?500+Math.random()*1100:250+Math.random()*700)}bot.v+=(bot.target-bot.v)*Math.min(1,dt*7);return bot.v}
+const bot={v:0,until:0,on:false,goal:0,n:0};
+function botLevel(dt){
+ const n=performance.now(),b=BOTS[G.lv];
+ if(n>bot.until){bot.on=!bot.on;if(bot.on){bot.n++;bot.goal=b.lo+Math.random()*(b.hi-b.lo);bot.until=n+180+Math.random()*260;G.oB=bot.n;oppBark()}else bot.until=n+b.rest*(.35+Math.random())}
+ if(bot.on)bot.v+=(bot.goal-bot.v)*Math.min(1,dt*18);else bot.v*=Math.exp(-dt/.35);
+ return bot.v;
+}
 function step(dt){
- G.me=Mic.read();G.best=Math.max(G.best,G.me);
- if(G.kind==='bot')G.opp=botLevel(dt);else Net.send({t:'lv',v:+G.me.toFixed(3)});
+ G.m=Mic.read();if(G.kind==='bot')G.o=botLevel(dt);else Net.send({t:'lv',v:+G.m.toFixed(3),b:Mic.barks});
+ G.bestM=Math.max(G.bestM,G.m);G.bestO=Math.max(G.bestO,G.o);
+ const d=G.m-G.o,s=Math.max(G.m,G.o)>GATE&&Math.abs(d)>EDGE?Math.sign(d):0;
+ if(s>0)G.leadM+=dt;if(s<0)G.leadO+=dt;
  if(G.kind==='bot'||Net.isHost){ // 只有房主（或單機）計分，結果同步給對方
-  const d=G.me-G.opp;
-  if(Math.max(G.me,G.opp)>GATE&&Math.abs(d)>EDGE)G.p=Math.max(-WIN,Math.min(WIN,G.p+Math.sign(d)*dt));
-  G.time=Math.max(0,G.time-dt);
+  G.p=Math.max(-WIN,Math.min(WIN,G.p+s*dt));G.time=Math.max(0,G.time-dt);
   let w=null;if(Math.abs(G.p)>=WIN)w=Math.sign(G.p);else if(G.time<=0)w=Math.abs(G.p)<.25?0:Math.sign(G.p);
-  Net.send({t:'state',p:G.p,time:G.time});
-  if(w!==null){Net.send({t:'end',p:G.p,w});hud();finish(w);return}
+  if(G.kind!=='bot')Net.send({t:'state',p:G.p,time:G.time});
+  if(w!==null){if(G.kind!=='bot')Net.send({t:'end',p:G.p,w});hud();finish(w);return}
  }
- hud();
+ callout();hud();
 }
+function callout(){
+ if(performance.now()<noteT)return;
+ const side=G.p>.4?1:G.p<-.4?-1:0;
+ if(Mic.air<.3)note('沒氣了，停一下再叫！',700);
+ else if(G.p>WIN-1.2)note('就差一口！',400);
+ else if(G.p<-WIN+1.2)note('快叫回去！',400);
+ else if(side&&G.side&&side!==G.side){G.side=side;note(side>0?'逆轉！':'被反超了！',1200)}
+ else if(Mic.combo>=4)note(`連吠 ${Mic.combo} 聲！`,300);
+ else $('call').textContent='';
+ if(side)G.side=side;
+}
+const pk={l:0,r:0};
 function hud(){
- Scene.levels(G.me,G.opp);
- // 往對手方向推：我領先時色塊往右長
- $('tugL').style.width=Math.max(0,G.p)/WIN*50+'%';$('tugR').style.width=Math.max(0,-G.p)/WIN*50+'%';
- $('secL').textContent=`${Math.max(0,G.p).toFixed(1)} / ${WIN} 秒`;$('secR').textContent=`${Math.max(0,-G.p).toFixed(1)} / ${WIN} 秒`;
- $('clock').textContent=Math.ceil(G.time);$('mL').style.height=G.me*100+'%';$('mR').style.height=G.opp*100+'%';
+ Scene.levels(G.m,G.o);
+ const at=50+G.p/WIN*50; // 骨頭的位置：左邊的狗往右推，右邊的狗往左推
+ $('tugL').style.width=at+'%';$('tugR').style.width=100-at+'%';$('bone').style.left=at+'%';
+ $('hud').dataset.lead=G.p>.4?'L':G.p<-.4?'R':'';$('hud').classList.toggle('edge',Math.abs(G.p)>WIN-1.2);
+ $('secL').textContent=`領先 ${Math.max(0,G.p).toFixed(1)} 秒`;$('secR').textContent=`領先 ${Math.max(0,-G.p).toFixed(1)} 秒`;
+ $('secL').style.opacity=G.p>.05?1:0;$('secR').style.opacity=G.p<-.05?1:0;
+ $('clockN').textContent=Math.ceil(G.time);$('clock').style.setProperty('--t',G.time/LIMIT);$('clock').classList.toggle('hot',G.time<=10);
+ pk.l=Math.max(G.m,pk.l-.012);pk.r=Math.max(G.o,pk.r-.012);
+ $('mL').style.clipPath=`inset(${100-G.m*100}% 0 0 0)`;$('mR').style.clipPath=`inset(${100-G.o*100}% 0 0 0)`;$('kL').style.bottom=pk.l*97+'%';$('kR').style.bottom=pk.r*97+'%';
+ $('air').style.width=Mic.air*100+'%';$('air').classList.toggle('low',Mic.air<.4);
 }
-function finish(w){
- clearInterval(G.tick);G.phase='result';$('count').hidden=true;w=w||0;
- Scene.mode('end',w>0?'L':w<0?'R':null);Sfx.play(w<0?'grunt':'bark',w<0?.7:1);
- $('resTitle').textContent=w>0?'你吵贏了！':w<0?'你吵輸了':'平手';
+async function finish(w){
+ const run=G.run;clearInterval(G.tick);G.phase='ko';w=w||0;const ko=Math.abs(G.p)>=WIN-.15;
+ const c=$('count');c.className='word';c.textContent=w?(ko?'吠倒！':'時間到'):'平手';c.hidden=false;$('call').textContent='';
+ Scene.mode(ko&&w?'ko':'end',w>0?'L':w<0?'R':null);Sfx.play(w<0?'grunt':'bark',w<0?.7:1);
+ if(navigator.vibrate)navigator.vibrate(ko?[120,60,200]:80);
+ // 只有真人對戰算戰績
+ if(G.kind==='net'&&w){if(w>0){rec.w++;rec.s++;rec.best=Math.max(rec.best,rec.s)}else{rec.l++;rec.s=0}store.set('rec',rec)}
+ await wait(1500);if(run!==G.run)return;
+ c.hidden=true;G.phase='result';G.w=w;Scene.mode('end',w>0?'L':w<0?'R':null);
+ $('resTitle').textContent=w>0?(rec.s>1&&G.kind==='net'?`${rec.s} 連勝！`:'你吵贏了！'):w<0?'你吵輸了':'平手';
  $('slogan').textContent=pickSlogan(w>0?'win':w<0?'lose':'draw');
- $('resStat').textContent=`你最兇的一聲：${Math.round(G.best*100)} 分`;
- $('resMsg').textContent='';$('bAgain').disabled=false;
- $('bAgain').textContent=G.kind==='bot'?'跟電腦再吵一次':'跟這隻再吵一次';
- show('result');
+ const set=(k,l,r)=>{$(k+'L').textContent=l;$(k+'R').textContent=r};
+ $('result').dataset.w=w;[[G.bestM,G.bestO],[Mic.barks,G.oB],[G.leadM,G.leadO]].forEach(([l,r],i)=>{$('c'+(i+1)).style.width=(l+r?l/(l+r)*100:50)+'%';$(`s${i+1}L`).className=l>r?'up':'';$(`s${i+1}R`).className=r>l?'up':''});
+ set('t',myName(),G.opp.name);set('s1',Math.round(G.bestM*100),Math.round(G.bestO*100));set('s2',Mic.barks,G.oB);set('s3',G.leadM.toFixed(1),G.leadO.toFixed(1));
+ $('resMsg').textContent=G.oppAgain?G.opp.name+'想再吵一次！':'';$('bAgain').disabled=false;$('emo').hidden=G.kind==='bot';
+ lab('bAgain',G.kind==='bot'?(G.warm?'繼續暖身':'再吵一次'):'跟這隻再吵一次');
+ show('result');if(G.gone)goneUI();$('bAgain').focus({preventScroll:true});
 }
-$('bRandom').onclick=()=>begin('random');$('bCreate').onclick=()=>begin('create');$('bBot').onclick=()=>begin('bot');
+
+/* ---------- 按鈕 ---------- */
+$('nick').value=me.name;$('nick').oninput=e=>{me.name=e.target.value;store.set('name',clean(me.name))};
+$('bRandom').onclick=()=>begin('random');$('bCreate').onclick=()=>begin('create');
+$('bots').onclick=e=>{const b=e.target.closest('[data-lv]');if(b)begin('bot',+b.dataset.lv)};
 $('fJoin').onsubmit=e=>{e.preventDefault();begin('join',$('code').value)};
-$('bCancel').onclick=$('bHome').onclick=()=>goHome();
+$('bCancel').onclick=$('bHome').onclick=$('bQuit').onclick=()=>goHome();
 $('bAgain').onclick=()=>{if(G.kind==='bot')return countdown();G.meAgain=true;$('bAgain').disabled=true;$('resMsg').textContent='等對手答應…';Net.send({t:'again'});tryAgain()};
-$('bCopy').onclick=async()=>{const u=location.origin+location.pathname+'?room='+$('roomCode').textContent;try{await navigator.clipboard.writeText(u);$('bCopy').textContent='已複製'}catch{prompt('複製這個連結',u)}setTimeout(()=>$('bCopy').textContent='複製邀請連結',1500)};
+let emoAt=0;[...$('emo').children].forEach((b,i)=>b.onclick=()=>{if(Date.now()-emoAt<700)return;emoAt=Date.now();Net.send({t:'emo',i});toast(b.textContent)});
+$('bCopy').onclick=async()=>{
+ const url=location.origin+location.pathname+'?room='+$('roomCode').textContent;
+ if(navigator.share&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({title:'隔壁狂吠',text:'來吵架，吵架巷 '+$('roomCode').textContent,url});return}catch(e){if(e.name==='AbortError')return}}
+ try{await navigator.clipboard.writeText(url);lab('bCopy','連結已複製')}catch{prompt('複製這個連結',url)}
+ setTimeout(()=>lab('bCopy','傳邀請連結'),1500);
+};
+$('bShare').onclick=()=>{
+ const c=Scene.card({title:$('resTitle').textContent,slogan:$('slogan').textContent,nameL:myName(),nameR:G.opp.name,win:G.w,sub:`最大聲 ${Math.round(G.bestM*100)}，叫了 ${Mic.barks} 聲`});
+ c.toBlob(async b=>{
+  const f=new File([b],'battle.png',{type:'image/png'});
+  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='隔壁狂吠戰報.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+ });
+};
 const rc=new URLSearchParams(location.search).get('room');
-if(/^\d{4}$/.test(rc||'')){$('code').value=rc;$('homeMsg').textContent='朋友邀你吵架，按「加入房間」開始。'}
+goHome(/^\d{4}$/.test(rc||'')?'朋友找你吵架，按「加入」開始。':'');if(/^\d{4}$/.test(rc||''))$('code').value=rc;
+drawMe();

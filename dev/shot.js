@@ -1,0 +1,3 @@
+// node shot.js out.png "d=0&s=0,1"
+const {open}=require('./lib'),fs=require('fs'),http=require('http');(async()=>{const b=await open();const p=await b.newPage({viewport:{width:800,height:600}});p.on('pageerror',e=>console.log('ERR',e.stack.slice(0,600)));p.on('console',m=>m.type()==='error'&&console.log(m.text()));
+await p.route('**/sheet.html*',r=>r.fulfill({contentType:'text/html',body:fs.readFileSync(__dirname+'/sheet.html','utf8')}));await p.goto('http://localhost:5181/sheet.html?'+(process.argv[3]||''));const e=await p.$('#c');await e.screenshot({path:process.argv[2]});await b.close()})()

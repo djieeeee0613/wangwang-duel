@@ -1,0 +1,5 @@
+<!doctype html><meta charset=utf-8><body style="margin:0;background:#cfe6ea"><canvas id=c></canvas><script src="/js/dogs.js"></script><script>
+const q=new URLSearchParams(location.search),rows=(q.get('d')||'0').split(',').map(Number),cols=(q.get('s')||'0,.3,.6,1,win,lose').split(','),S=+q.get('z')||1.7,cw=290*S,ch=265*S;
+const c=document.getElementById('c');c.width=cw*cols.length;c.height=ch*rows.length;const g=c.getContext('2d');
+rows.forEach((i,r)=>cols.forEach((s,k)=>{g.save();g.translate(cw*(k+.46),ch*(r+.95));g.scale(S,S);const a=isNaN(+s)?0:+s;g.fillStyle='rgba(43,29,20,.18)';g.beginPath();g.ellipse(0,0,100,11,0,0,7);g.fill();const p=Dogs.still(a,isNaN(+s)?s:'',.35);p.heat=q.get('heat')?+q.get('heat'):0;Dogs.draw(g,Dogs.LIST[i],p,{collar:r%2?'#3f7fc4':'#c8322b'});g.restore()}));document.title='ok';
+</script>

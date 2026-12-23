@@ -1,0 +1,13 @@
+const {open,page}=require('./lib');(async()=>{const b=await open(['--disable-features=WebRtcHideLocalIpsWithMdns']);const A=await page(b),B=await page(b),C=await page(b);
+await A.click('#bCreate');await A.waitForFunction(()=>/^\d{4}$/.test($('roomCode').textContent));const code=await A.textContent('#roomCode');
+await B.goto('http://localhost:5181/?test&room='+code);console.log('invite',await B.inputValue('#code'),await B.textContent('#homeMsg'));
+await B.click('#fJoin button');await B.waitForFunction(()=>G.phase==='fight',null,{timeout:15000});
+await C.fill('#code',code);await C.click('#fJoin button');await C.waitForFunction(()=>$('homeMsg').textContent,null,{timeout:15000});console.log('third player:',await C.textContent('#homeMsg'));
+await A.evaluate(()=>setInterval(()=>Mic.fake=Mic.fake>0?0:.9,220));
+await Promise.all([A,B].map(p=>p.waitForFunction(()=>G.phase==='result',null,{timeout:20000})));
+for(const p of [A,B])console.log((await p.innerText('#result')).replace(/\s+/g,' '),await p.evaluate(()=>JSON.stringify(rec)));
+await A.click('#emo button:nth-child(2)');await A.click('#bAgain');await B.waitForTimeout(300);console.log('B sees:',await B.textContent('#toast'),await B.textContent('#resMsg'));
+await B.click('#bAgain');await Promise.all([A,B].map(p=>p.waitForFunction(()=>G.phase==='fight',null,{timeout:8000})));console.log('rematch ok');
+await A.click('#bQuit');await B.waitForTimeout(1200);console.log('after quit:',await B.textContent('#homeMsg'));
+await C.fill('#code','0000');await C.click('#fJoin button');await C.waitForFunction(()=>$('homeMsg').textContent.includes('找不到'),null,{timeout:15000});console.log('bad code ok');
+await b.close()})();
