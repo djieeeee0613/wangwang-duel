@@ -185,7 +185,7 @@ const LIST=[
  coat:[['light',[[60,-120],[110,-110,1],[110,-30,1],[50,-34],[48,-60],[56,-92]],'b'],['light',[[10,-14,0,F(3,3,.3,1)],[90,-14,1],[90,8,1],[10,8,1]],'f'],['light',[[-90,-14,0,F(3,3,.3,2)],[-10,-14,1],[-10,8,1],[-90,8,1]],'h']],
  face:[['light',[[14,60,1],[8,34],[2,24],[6,12],[18,2],[32,-3],[60,-4,1],[60,60,1]],'s'],['light',[[-10,-30,1],[90,-30,1],[90,60,1],[-10,60,1]],'m'],['light',[[20,-20,1],[90,-20,1],[90,70,1],[34,70,1],[30,40],[22,26]],'j']],
  // 額頭的皺褶，下排犬齒平常就露在外面
- snout({p,tooth,lo}){if(p.open<.12&&p.sn<.3&&p.eye!=='happy'){const P=lo(.5);tooth([P[0],P[1]+2],7,-9.5,1)}},
+ snout({p,tooth,lo}){if(p.open<.12&&p.sn<.3&&p.eye!=='happy'){const P=lo(.5);tooth([P[0],P[1]+6.5],7.5,-14,1)}},
  top({g,p,lw,LN}){if(p.eye==='dizzy')return;const b=p.br>0?p.br*2:0;g.globalAlpha=1-.55*Math.max(0,p.br);for(const [P,w] of [[[[2,-31+b],[12,-33+b],[20,-28+b],[24,-20+b]],.7],[[[46,-32+b],[38,-32+b],[31,-27+b],[28,-20+b]],.6],[[[20,-37],[27,-35],[34,-37]],.5]])ink(g,P,lw*w,LN,0,0);g.globalAlpha=1}}
 ];
 
@@ -319,7 +319,7 @@ function draw(g,d,p,{collar='#c8322b',z=1,bust=false}={}){
  // 近側：身體和兩條腿一起描外框、填底色、上花紋，重疊的地方才不會露出接縫
  const torso=shape(B((d.torso||BODY.torso)(ch,fl,hk))),hind=shape(Lnh(HIND)),fore=shape(Lnf(FORE));
  const body=new Path2D(),rest=new Path2D();for(const q of [torso,hind,fore])body.addPath(q);
- lines([body]);fill(body,C.fur);if(coatB.length)within(body,()=>{for(const [k,c] of coatB)fill(k,c)});
+ line(body);fill(body,C.fur);if(coatB.length)within(body,()=>{for(const [k,c] of coatB)fill(k,c)});
  // 身體的陰影避開兩條腿
  rest.rect(-600,-600,1200,1200);rest.addPath(hind);rest.addPath(fore);
  within(torso,()=>{g.clip(rest,'evenodd');
@@ -352,8 +352,8 @@ function draw(g,d,p,{collar='#c8322b',z=1,bust=false}={}){
 
  // 脖子
  const nk=d.neck||{l:[8,-114],r:[67,-90],hl:[-41,6],hr:[34,10]},n1=D(...nk.l),n2=D(...nk.r),h1=hp(...nk.hl),h2=hp(...nk.hr);
- const n3=[lerp(n1[0],h1[0],.4),lerp(n1[1],h1[1],.4),0,F(2,fl*.5+hk*12,-.6,9)],neck=shape([hp(-10,-20),h2,n2,[...D(38,-86)],n1,n3,h1]);
- line(shape([n1,n3,h1],false));line(shape([h2,[lerp(n2[0],h2[0],.14),lerp(n2[1],h2[1],.14)]],false));local(()=>lines([far,skull,muz,jaw,...d.ear.over?[]:[near]]));
+ const n3=[lerp(n1[0],h1[0],.4),lerp(n1[1],h1[1],.4),0,F(2,fl*.5+hk*12,-.6,9)],NK=[hp(-10,-20),h2,n2,D(38,-86),n1,n3,h1],neck=shape(NK);
+ line(shape([n1,n3,h1],false));line(shape(on(NK,1,1.3,1.6,1.86),false));local(()=>lines([far,skull,muz,jaw,...d.ear.over?[]:[near]]));
  fill(neck,C.fur);within(neck,()=>{for(const [k,c] of coatB)fill(k,c);local(()=>{g.translate(-3,15);fill(skull,SH);fill(jaw,SH)});rim(neck,5,-1,SH)});
  // 項圈：兩端貼著脖子的輪廓收進去，像繞到後面
  {const lr=(A,Z,k)=>[lerp(A[0],Z[0],k),lerp(A[1],Z[1],k)],A2=lr(n1,h1,-.02),A1=lr(n1,h1,.34),B2=lr(n2,h2,.03),B1=lr(n2,h2,.27),sag=(P,Q,k,s)=>{const m=lr(P,Q,k);return[m[0]-s*.3,m[1]+s]};
@@ -382,7 +382,7 @@ function draw(g,d,p,{collar='#c8322b',z=1,bust=false}={}){
     const h=p.open*9,tq=shape(Jw([[4,30],[18,18-h*.7],[34,14-h],[48,14-h*.7],[56,20],[52,34],[26,40]]));
     fill(tq,'#ee7489');within(tq,()=>{rim(tq,2,-6,'rgba(150,20,60,.32)');rim(tq,-1,3.4,'rgba(255,214,214,.75)')});
     ink(g,Jw([[16,25-h*.5],[32,20-h*.7],[47,20-h*.4]]),2.4,'#b93a58',0,0)});
-   if(tv>.05)for(const [u,w,hh,k] of [[.34,8,-7,0],[.5,8,-8,0],[.64,7,-7,0],[.97,6,-9,-1],[.84,10,-16,-2]]){const P=lo(u);tooth([P[0],P[1]+2],w,hh*tv*lerp(.55,1,p.open),k)}
+   if(tv>.05)for(const [u,w,hh,k] of [[.34,8,-7,0],[.5,8,-8,0],[.64,7,-7,0],[.92,6,-9,-1],[.84,10,-16,-2]]){const P=lo(u);tooth([P[0],P[1]+2],w,hh*tv*lerp(.55,1,p.open),k)}
   };
   // 下巴：從臉頰底下長出來
   line(jaw);if(gap)mouth();fill(jaw,C.fur);within(jaw,()=>{for(const [c,M,w] of d.face)if(w==='j')fill(shape(Jw(M)),C[c]||c);rim(jaw,3,-8,SH)});
@@ -406,7 +406,7 @@ function draw(g,d,p,{collar='#c8322b',z=1,bust=false}={}){
 
   // 牙齦與上排牙
   if(gap&&tv>.03){
-   g.strokeStyle='#8e2236';g.lineWidth=2+p.sn*8*(1-.7*cl(p.smile));g.stroke(shape(lip.slice(1),false));
+   g.strokeStyle='#8e2236';g.lineWidth=2+p.sn*8*(1-.7*cl(p.smile));g.lineCap='butt';g.stroke(shape([...lip.slice(1,4),[lerp(lip[3][0],lip[4][0],.72),lerp(lip[3][1],lip[4][1],.72)]],false));g.lineCap='round';
    for(const [u,w,hh,k] of [[.3,7,6,0],[.43,8,8,0],[.56,8,8,0],[.97,8,11,0],[.87,6,6,0],[.73,11,18,-1]]){const P=up(u);tooth([P[0],P[1]-2],w,hh*tv,k)}
   }
   // 口鼻
@@ -414,11 +414,13 @@ function draw(g,d,p,{collar='#c8322b',z=1,bust=false}={}){
   within(muz,()=>{for(const [c,M,w] of d.face)if(w==='m')fill(shape(M),C[c]||c);
    if(a>.05){const r=g.createRadialGradient(36,-10,2,36,-10,34),o=a*(d.flush??.4)*.85;r.addColorStop(0,`rgba(214,30,20,${o})`);r.addColorStop(1,'rgba(214,30,20,0)');g.fillStyle=r;g.fillRect(2,-44,68,68)}
    rim(muz,1,-6,SH);rim(muz,-1,3.2,HI)});
+  // 鼻樑：裡面那段用毛色的深色，往前慢慢變粗接上外框
+  ink(g,[[U[1][0]+4,U[1][1]-1.5],U[2],[U[3][0]-1,U[3][1]]],lw*(d.bridge||.7),LN,0,.6);
+  {const [[x0,y0],[x1,y1]]=[U[2],U[3]],xm=lerp(x0,x1,.6),ym=lerp(y0,y1,.6),h=lw*.5,w=new Path2D();w.moveTo(lerp(x0,x1,-.1),lerp(y0,y1,-.1));w.quadraticCurveTo(xm,ym-h*.3,x1+1,y1-h);w.lineTo(x1+1,y1+h);w.quadraticCurveTo(xm,ym+h*.5,lerp(x0,x1,-.1),lerp(y0,y1,-.1));fill(w,INK)}
   line(shape(U.slice(3,9),false),lw*.5);
   ink(g,[...lip].reverse(),lw*1.45,INK,.7,.2);
   // 嘴角：閉嘴時往上勾一小筆，張嘴時接到下唇
   if(!gap||p.open<.15)ink(g,[[lip[0][0]+3,lip[0][1]],[lip[0][0]-3,lip[0][1]-2-sm*2],[lip[0][0]-6,lip[0][1]-6-sm*4]],lw*.8,INK,.7,0);
-  ink(g,[[U[1][0]+4,U[1][1]-1.5],U[2],[U[3][0]-1,U[3][1]]],lw*(d.bridge||.7),LN,0,.6);
   // 皺鼻紋：順著口鼻的圓弧，一道暗一道亮，看起來是擠起來的皮
   if(p.sn>.08){g.globalAlpha=ss(p.sn,.08,.6);
    for(const [u,h] of [[.95,9],[.6,12],[.25,13]]){const x=lerp(U[2][0],U[4][0],u)-3,y=lerp(U[2][1],U[4][1],u)+2.5,P=[[x+1,y],[x-2.6,y+h*.45],[x-1.5,y+h]];ink(g,P.map(q=>[q[0]+2.4,q[1]+.3]),2.2,HI,0,0);ink(g,P,2.7,mix(C.fur,LN,.72),0,0)}
@@ -478,7 +480,7 @@ function draw(g,d,p,{collar='#c8322b',z=1,bust=false}={}){
   const b=p.br,m=Math.abs(b);if(p.eye==='dizzy')return;
   for(const [[cx,cy,rx,ry],s] of [[d.eyes.f,-1],[d.eyes.n,1]]){
    const at=(x,y)=>[cx+s*x*rx,cy+y*ry],N=LP([at(-.9,-1.5),at(0,-1.85),at(.8,-1.55)],b>=0?[at(-1.25,-1.62),at(-.1,-1.42),at(1.0,-.52)]:[at(-1.15,-1.05),at(.05,-1.75),at(1.05,-2.1)],m);
-   if(d.spots&&p.eye!=='happy'){const c=N[1];fill(ell(c[0],c[1]-1-cl(b)*3.5,5.2*rx/11,3.6,(b>=0?b*.5:b*.3)*s),C[d.spots]||C.light)}
+   if(d.spots&&p.eye!=='happy'){const c=N[1],o=s<0?1:0;fill(ell(c[0]-o*6.5,c[1]-1-cl(b)*3.5+o*1.5,5.2*rx/11-o*.4,3.6-o*.3,(b>=0?b*.5:b*.3)*s),C[d.spots]||C.light)}
    if(m>.04&&b>0)ink(g,N,lw*lerp(.4,.95,m),LN,0,.35);else if(b<0)ink(g,N,lw*1.1*m,INK,.4,.3);
   }
   // 眉間的皺紋
