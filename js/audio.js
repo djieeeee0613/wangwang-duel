@@ -80,10 +80,10 @@ const Sfx={
   s.start(t,off,len);return{s,g,q,end:t+(len??b.duration)/rate};
  },
  play(k,rate=1,vol=.6){if(this.b[k])this.tone(this.b[k],rate,vol).q.connect(this.ctx.destination)},
- // k 力道、rage 怒氣、long 一直沒停。「吼！」「嗷嗚～～」的門檻跟畫面上的字一樣
+ // k 力道、rage 怒氣、long 一直沒停。又氣又大聲才是暴怒，這樣看門狗多半停在大聲，巷口老大才真的兇
  bark([size,rate=1],k,{rage=0,long=false,pan=0}={}){
   const b=this.b['dog-'+size],t=this.ctx?.currentTime;if(!b?.cuts)return;
-  const lv=long?(k>.6?5:4):rage>.6&&k>.7?3:k<.55?0:k<.75?1:2,busy=this.on.find(o=>o.lv===5&&o.end>t+.1);
+  const lv=long?(k>.6?5:4):rage>.6&&k>.85?3:k<.6?0:k<.75?1:2,busy=this.on.find(o=>o.lv===5&&o.end>t+.1);
   if(lv===5&&busy)return; // 還在嚎就讓牠嚎完
   this.hush(lv===4?.09:.012); // 嚎到沒氣，慢慢變成低吼
   const cut=(lv,vol,at=0)=>{const n=lv>4?1:lv>3?2:3;let i;do i=Math.floor(Math.random()*n);while(n>1&&i===this.last[lv]);this.last[lv]=i;const[off,len]=b.cuts[[0,3,6,9,12,14][lv]+i]||b.cuts[0],o=this.tone(b,rate*(.97+Math.random()*.06),vol,at,off,len,pan);o.q.connect(this.out);o.lv=lv;this.on.push(o);return o};
