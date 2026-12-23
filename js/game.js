@@ -19,7 +19,7 @@ function face(dog,a,flip){const c=document.createElement('canvas');Scene.portrai
 Scene.DOGS.forEach((d,i)=>{const b=document.createElement('button');b.setAttribute('role','radio');b.setAttribute('aria-label',d.name);b.title=d.name;b.append(face(i,0));b.onclick=()=>turn(i-me.dog);$('dogs').append(b)});
 $('dogs').onkeydown=e=>{const n={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(n){e.preventDefault();turn(n);$('dogs').children[me.dog].focus()}};
 BOTS.forEach((o,i)=>{const b=document.createElement('button'),n=document.createElement('span'),p=document.createElement('em');b.dataset.lv=i;n.textContent=o.n;p.setAttribute('aria-label','難度 '+(i+1));for(let k=0;k<3;k++){const x=document.createElement('i');x.className=k<=i?'on':'';p.append(x)}b.append(face(o.d,i*.45,true),n,p);$('bots').append(b)});
-function drawMe(){[...$('dogs').children].forEach((b,i)=>{b.setAttribute('aria-checked',i===me.dog);b.tabIndex=i===me.dog?0:-1});$('nick').placeholder=Scene.DOGS[me.dog].name;Scene.pick('L',me.dog)}
+function drawMe(){[...$('dogs').children].forEach((b,i)=>{b.setAttribute('aria-checked',i===me.dog);b.tabIndex=i===me.dog?0:-1});$('nick').placeholder=Scene.DOGS[me.dog].name;Scene.pick('L',me.dog);Scene.pick('R',(me.dog+1)%Scene.DOGS.length)}
 function turn(n){me.dog=(me.dog+n+Scene.DOGS.length)%Scene.DOGS.length;store.set('dog',me.dog);drawMe()}
 function drawRec(){$('record').textContent=rec.w+rec.l?`${rec.w} 勝 ${rec.l} 敗${rec.s>1?`，${rec.s} 連勝中`:''}`:''}
 let secT=null;
@@ -108,8 +108,8 @@ let noteT=0;function note(s,ms=1000){$('call').textContent=s;noteT=performance.n
 async function countdown(){
  const run=G.run;clearInterval(G.tick);
  Object.assign(G,{phase:'count',p:0,time:LIMIT,m:0,o:0,bestM:0,bestO:0,oB:0,leadM:0,leadO:0,side:0,meAgain:false,oppAgain:false});
- Mic.resetRound();pk.l=pk.r=0;Scene.portrait($('pL'),me.dog,.35);Scene.portrait($('pR'),G.opp.dog,.35,true);$('nameL').textContent=myName();$('nameR').textContent=G.opp.name;
- Scene.pick('L',me.dog);Scene.pick('R',G.opp.dog);
+ Mic.resetRound();pk.l=pk.r=0;$('nameL').textContent=myName();$('nameR').textContent=G.opp.name;
+ Scene.pick('L',me.dog);Scene.pick('R',G.opp.dog);Scene.faces($('pL'),$('pR'));
  show(null);Scene.mode('fight');note(G.warm?'暖身中，配到人會自動切換':'一聲一聲叫，記得換氣',4200);hud();
  const c=$('count');c.hidden=false;c.className='';
  for(const n of ['3','2','1']){c.textContent=n;Sfx.play('grunt',1.2-n*.12);await wait(800);if(run!==G.run)return}

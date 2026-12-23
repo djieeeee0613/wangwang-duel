@@ -1,10 +1,19 @@
 <!doctype html><meta charset=utf-8><body style="margin:0;background:#cfe6ea"><canvas id=c></canvas><script src="/js/dogs.js"></script><script>
 // d 狗的編號、s 怒氣或狀態、z 倍率、heat 天色、open/sn 單獨指定張嘴和皺鼻、sil=1 只看剪影、grid=1 頭部座標格線、bust=1 只畫頭、bg 底色
-const q=new URLSearchParams(location.search),rows=(q.get('d')||'0').split(',').map(Number),cols=(q.get('s')||'0,.3,.6,1,win,lose').split(','),S=+q.get('z')||1.7,cw=(+q.get('w')||290)*S,ch=(+q.get('h')||265)*S;
+// film=12&step=.04：連續動作，v 是音量（逗號分開，每格一個，不夠就用最後一個）、pre 先跑幾秒、mood 心情、r 起始怒氣
+const q=new URLSearchParams(location.search),rows=(q.get('d')||'0').split(',').map(Number),film=+q.get('film')||0,cols=film?[...Array(film).keys()]:(q.get('s')||'0,.3,.6,1,win,lose').split(','),S=+q.get('z')||1.7,cw=(+q.get('w')||290)*S,ch=(+q.get('h')||265)*S;
 if(q.get('bg'))document.body.style.background='#'+q.get('bg');
 const c=document.getElementById('c');c.width=cw*cols.length;c.height=ch*rows.length;const g=c.getContext('2d');
-rows.forEach((i,r)=>cols.forEach((s,k)=>{g.save();g.translate(cw*(k+.46),ch*(r+.95));g.scale(S,S);const a=isNaN(+s)?0:+s;g.fillStyle='rgba(43,29,20,.18)';g.beginPath();g.ellipse(0,0,100,11,0,0,7);g.fill();const p=Dogs.still(a,isNaN(+s)?s:'',.35);p.heat=+q.get('heat')||0;for(const n of ['open','sn','earV','tag','lift','wag','br','ear'])if(q.has(n))p[n]=+q.get(n);
- const o=Dogs.draw(g,Dogs.LIST[i],p,{collar:r%2?'#3f7fc4':'#c8322b',z:+q.get('lz')||1,bust:q.has('bust')});
- if(q.has('grid')){g.translate(...o.head);g.rotate(p.hr);g.scale(o.hs,o.hs);g.lineWidth=.3;g.font='5px sans-serif';for(let v=-90;v<=90;v+=10){g.strokeStyle=v?'rgba(0,0,0,.35)':'#f0f';g.beginPath();g.moveTo(v,-90);g.lineTo(v,60);g.moveTo(-90,v);g.lineTo(90,v);g.stroke();g.fillStyle='#000';g.fillText(v,v,-91);g.fillText(v,-98,v+2)}}g.restore()}));
+rows.forEach((i,r)=>{
+ const A=Dogs.actor(i),v=(q.get('v')||'.9').split(',').map(Number),d=Dogs.LIST[i],o={d,base:+q.get('r')||0,quiet:q.has('quiet')};
+ if(film)for(let k=0;k<(+q.get('pre')||1)*120;k++)A.step(1/120,0,'',o);
+ cols.forEach((s,k)=>{g.save();g.translate(cw*(k+.46),ch*(r+.95));g.scale(S,S);let p;
+  if(film){const n=Math.round((+q.get('step')||.04)*240);for(let j=0;j<n;j++)p=A.step(1/240,v[Math.min(k,v.length-1)],q.get('mood')||'',o)}
+  else p=Dogs.still(isNaN(+s)?0:+s,isNaN(+s)?s:'',.35);
+  g.fillStyle='rgba(43,29,20,.18)';g.beginPath();g.ellipse(0,0,100,11,0,0,7);g.fill();
+  p.heat=+q.get('heat')||0;for(const n of ['open','sn','earV','tag','lift','wag','br','ear','lid'])if(q.has(n))p[n]=+q.get(n);
+  g.translate(0,p.dy||0);g.scale(1-(p.sq||0),1+(p.sq||0));
+  const o2=Dogs.draw(g,d,p,{collar:r%2?'#3f7fc4':'#c8322b',z:+q.get('lz')||1,bust:q.has('bust')});
+  if(q.has('grid')){g.translate(...o2.head);g.rotate(p.hr);g.scale(o2.hs,o2.hs);g.lineWidth=.3;g.font='5px sans-serif';for(let v=-90;v<=90;v+=10){g.strokeStyle=v?'rgba(0,0,0,.35)':'#f0f';g.beginPath();g.moveTo(v,-90);g.lineTo(v,60);g.moveTo(-90,v);g.lineTo(90,v);g.stroke();g.fillStyle='#000';g.fillText(v,v,-91);g.fillText(v,-98,v+2)}}g.restore()})});
 if(q.has('sil')){g.globalCompositeOperation='source-in';g.fillStyle='#223';g.fillRect(0,0,c.width,c.height)}document.title='ok';
 </script>

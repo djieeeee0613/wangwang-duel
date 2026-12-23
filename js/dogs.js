@@ -155,7 +155,7 @@ const LIST=[
  torso:(ch,fl,hk)=>[[26,-132],[56,-115],[66,-93],[70,-71],[58,-50],[34,-42],[2,-46],[-30,-54],[-56,-52],[-79,-62],[-87,-84],[-76,-102,0,F(3,hk*8,-.95,5)],[-45,-108,0,F(3,hk*10,-.95,6)],[-13,-109,0,F(2,hk*11,-.95,7)],[8,-117,0,F(1,hk*11,-.9,8)]],
  skull:[[[2,-47],[26,-45],[42,-35],[49,-17],[48,0],[36,9],[20,23],[10,33],[-26,27],[-41,3],[-39,-22],[-22,-42]],
         [[2,-47],[26,-45],[42,-35],[49,-17],[47,-2],[28,10],[8,27],[2,38],[-28,31],[-41,3],[-39,-22],[-22,-42]]],
- ear:{over:1,n:{p:[-24,-34],up:[[-34,42],[-51,30],[-56,2],[-47,-26],[-28,-41],[-13,-29],[-12,2],[-18,30]],back:[[-70,20],[-79,0],[-69,-20],[-49,-35],[-28,-43],[-12,-31],[-24,-6],[-48,18]],down:[[-26,48],[-45,38],[-52,8],[-44,-24],[-26,-38],[-11,-28],[-7,6],[-10,36]]},
+ ear:{over:1,hang:1,n:{p:[-24,-34],up:[[-34,42],[-51,30],[-56,2],[-47,-26],[-28,-41],[-13,-29],[-12,2],[-18,30]],back:[[-70,20],[-79,0],[-69,-20],[-49,-35],[-28,-43],[-12,-31],[-24,-6],[-48,18]],down:[[-26,48],[-45,38],[-52,8],[-44,-24],[-26,-38],[-11,-28],[-7,6],[-10,36]]},
       f:{p:[40,-36],up:[[56,2],[47,-8],[43,-22],[36,-36],[48,-41],[58,-28],[61,-12]],back:[[52,-4],[45,-10],[41,-22],[34,-36],[45,-42],[54,-30],[57,-16]],down:[[58,10],[48,-2],[44,-20],[36,-36],[48,-41],[59,-27],[63,-6]]}},
  eyes:{n:[7,-10,11.5,13],f:[37,-14,8.5,12]},
  muz:[[[8,7],[18,-1],[31,-4],[44,-5],[53,-8],[62,-6],[66,4],[63,17],[52,23],[38,22],[24,20],[11,18]],
@@ -167,7 +167,7 @@ const LIST=[
   ['light',[[-10,-62,0,F(4,4,.3,1)],[80,-66,1],[80,8,1],[-10,8,1]],'f'],['light',[[-110,-42,0,F(4,4,.3,2)],[-10,-46,1],[-10,8,1],[-110,8,1]],'h']],
  face:[['light',[[-8,60,1],[-2,26],[8,14],[17,4],[20,-10],[19,-28],[15,-50,1],[27,-50,1],[27,-28],[28,-12],[36,-2],[60,-2,1],[60,60,1]],'s'],['light',[[-10,-30,1],[90,-30,1],[90,60,1],[-10,60,1]],'m'],['light',[[-40,-20,1],[90,-20,1],[90,70,1],[-40,70,1]],'j']]},
 {name:'芋頭',kind:'法國鬥牛犬',fur:'#a391bd',light:'#e9e0f3',dark:'#7a6796',inner:'#e9b3c4',iris:'#59391f',shade:'rgba(58,20,92,.2)',noridge:1,sleek:1,
- chest:0,fluff:0,leg:.76,hx:0,hy:6,hs:1.12,bulk:.08,
+ chest:0,fluff:0,leg:.76,hx:0,hy:6,hs:1.12,bulk:.08,crop:[7,-19,176],
  tail:{a:[-156,-128],len:9,w:[9,8.5],end:5.5,br:0,at:[-70,-92],down:[172,140]},
  torso:(ch,fl,hk)=>[[26,-132],[64,-117],[80,-93],[83,-66],[67,-45],[36,-35],[2,-37],[-28,-45],[-50,-45],[-71,-57],[-80,-79],[-71,-99,0,F(3,hk*6,-.95,5)],[-42,-107,0,F(3,hk*8,-.95,6)],[-12,-111,0,F(2,hk*9,-.95,7)],[8,-121,0,F(1,hk*9,-.9,8)]],
  fore:bt=>[[12,-88],[52,-96],[71,-76],[67,-52],[59,-37],[58,-20],[68,-14],[75,-7],[71,-1],[59,1],[38,1],[28,-3],[28,-12],[29,-24],[23,-40],[11,-54],[4,-72]],
@@ -210,7 +210,69 @@ function still(a=0,mood='',t=1){
  return Object.assign(p,{open:ss(a,.2,.95),sn:ss(a,.08,.5),br:ss(a,.05,.6),ear:ss(a,.2,.9),lean:a*9,crouch:a*5,hr:-ss(a,.3,1)*.2,hx:a*5,hs:1+a*.06,bulk:a*.14,bristle:ss(a,.15,.9),feet:[[a*7,0],[a*8,0],[-a*6,0],[-a*4,0]]});
 }
 
+/* ---------- 動作 ---------- */
+// 彈簧：K 拉力、C 阻力。每一幀餵目標值和額外的推力，回傳現在的位置
+const spring=(K,C)=>{let x=0,v=0;return(to,dt,kick=0)=>{v+=kick;const n=Math.ceil(dt/.008)||1,h=dt/n;for(let i=0;i<n;i++){v+=((to-x)*K-v*C)*h;x+=v*h}return x}};
+const NUM=Object.keys(REST).filter(k=>typeof REST[k]==='number'&&!['a','t','heat'].includes(k));
+// 一隻狗的動作狀態。step() 每一幀吃進音量和心情，吐出姿勢
+// 音量突然升高就是叫了一聲：縮一下 → 往前撲（前腳離地、抬頭、張嘴）→ 落地壓扁 → 彈回來
+function actor(seed=0){
+ let t=seed*7.1,lv=0,low=0,rage=0,k=0,at=9,since=9,long=false,told=true,open=0,hop=9,mw=0,md='',blink=9,nBlink=1.2,duck=0,nEar=2.5,nLook=2,gaze=[0,0,0],eyes=[0,0,0],prev=null;
+ const ear=spring(190,9),tail=spring(80,6),tag=spring(120,4.5),sq=spring(520,17);
+ const bark=(s=1,from=0)=>{k=s;at=from;since=0;told=false;long=from>0};
+ // d 品種、base 最低怒氣（對峙時互瞪）、quiet 減少動態
+ function step(dt,v,mood='',{d=LIST[0],base=0,quiet=false}={}){
+  t+=dt;at+=dt;since+=dt;hop+=dt;blink+=dt;
+  const to=(x,y,r)=>x+(y-x)*(1-Math.exp(-dt*r)),s=cl(.3+v*.8),m=quiet?.3:1,live=!mood;
+  lv=to(lv,v,28);
+  // 聽音量：比剛才的低點高出一截就是新的一聲；一直沒停就隔一陣子補一聲長音
+  if(since<.17){low=Math.max(low,v);if(at<.07)k=Math.max(k,s)}
+  else if(live&&v>.16&&v-low>.11){bark(s);low=v;rage=cl(rage+.04+v*.08)}
+  else{low=v<low?v:to(low,v,3);if(live&&v>.24&&since>lerp(.8,.6,v))bark(s*.7,.05)}
+  // 怒氣：慢慢累積、慢慢消
+  const goal=live?Math.max(base,cl(lv*1.3-.04)):0;rage=to(rage,goal,goal>rage?1.2:live?.55:3);
+  const e=(a,b,c,z)=>ss(at,a,b)*(1-ss(at,c,z)),q=k*m,pre=e(0,.035,.045,.09)*q,go=e(.045,.1,.15,.35)*q,hit=e(.29,.34,.35,.5)*q,r=rage;
+  // 嘴巴快開慢合，每一聲之前先閉起來
+  const want=Math.max(e(.045,.085,.16,.44)*(.45+.55*k),since>.1?ss(lv,.14,.85)*.7:0)*(at<.05?.1:1);
+  open=to(open,want,want>open?75:at<.05?60:16);
+  const calm=(1-ss(r,.1,.5))*(1-mw),ph=t*(2.3+r*9);
+  const p={...REST,t,a:r,open,sn:cl(ss(r,.08,.5)+go*.35),br:cl(ss(r,.05,.6)+go*.2),ear:cl(ss(r,.2,.9)+go*.25),bristle:ss(r,.15,.9),bulk:r*.14+go*.05,
+   lean:r*9+go*25-pre*12,crouch:r*5+pre*13+hit*11,lift:go*21,hr:-ss(r,.3,1)*.05-go*.27+pre*.1+hit*.05,hx:r*5+go*9-pre*7,hy:pre*5-go*7+Math.sin(ph-.8)*(.9+r*.8)*m,hs:1+r*.06+go*.05,
+   feet:[[r*7+go*16,-go*30],[r*8+go*23,-go*39],[-r*6-go*4,0],[-r*4-go*4,0]]};
+  let dy=0,squash=go*.06-pre*.08-hit*.11+Math.sin(ph)*(.011+r*.007)*m,pop=0,flick=0,wag=Math.sin(t*(5+r*22))*lerp(.13,.035,r)*m;
+  // 平常：眨眼、東看西看、耳朵抖一下
+  if(t>nBlink){nBlink=t+1.6+Math.random()*3.6;if(calm>.3)blink=0}
+  if(t>nLook){nLook=t+1.4+Math.random()*3.4;gaze=Math.random()<.4?[0,0,0]:[(Math.random()-.55)*4,(Math.random()-.4)*2,(Math.random()-.5)*.16*m]}
+  if(t>nEar){nEar=t+2.5+Math.random()*5;if(calm>.5&&!quiet)flick=(Math.random()<.5?-1:1)*(5+Math.random()*4)}
+  eyes=eyes.map((n,i)=>to(n,gaze[i],i<2?24:5));p.look=[eyes[0]*calm,eyes[1]*calm];p.hr+=eyes[2]*calm;
+  p.lid=Math.max(blink<.06?blink/.06:blink<.17?1-(blink-.06)/.11:0,pre*.6);
+  if(r>.55)p.hr+=Math.sin(t*41)*(r-.55)*.03*m;
+  // 被對面吼到：瞇眼、往後仰，自己正在叫的話就不理
+  duck*=Math.exp(-dt*9);{const u=duck*(1-cl(go*2+pre*2));p.lid=Math.max(p.lid,cl(u*1.3));p.lean-=u*13;p.hx-=u*6;p.hr-=u*.09;p.ear=cl(p.ear+u*.5);p.crouch+=u*5}
+  // 換狗時跳一下
+  if(hop<.42&&!quiet){const a=hop>.05&&hop<.37?Math.sin(Math.PI*(hop-.05)/.32):0;dy-=a*36;squash+=hop<.05?-.08:a*.05;if(hop>=.37&&hop-dt<.37)pop=-2.6;p.feet=[[4,3],[7,2],[-6,3],[-3,2]].map(f=>f.map(n=>n*a));p.hr-=a*.08}
+  // 贏、輸、吠倒：從現在的姿勢慢慢變過去
+  if(mood)md=mood;mw=to(mw,mood?1:0,mood==='ko'?40:mood?9:7);
+  if(mw>.01){
+   const M=still(0,md,t);for(const f of NUM)if(f!=='lid')p[f]=lerp(p[f],M[f],mw);p.feet=p.feet.map((f,i)=>f.map((n,j)=>lerp(n,M.feet[i][j],mw)));if(mw>.5)p.eye=M.eye;
+   if(md==='win'){const j=Math.abs(Math.sin(t*6.3))*m;dy-=j*24*mw;squash-=Math.pow(1-j,5)*.09*mw*m;p.open+=Math.sin(t*15)*.09*mw;p.hr+=Math.sin(t*6.3)*.05*mw*m;wag=lerp(wag,Math.sin(t*17)*.5*(quiet?.4:1),mw)}
+   if(md==='lose'){const sob=Math.pow(Math.max(0,Math.sin(t*3.1)),8);p.hy-=sob*4*mw*m;p.hx+=Math.sin(t*37)*.5*mw*m;p.look=[-.6*mw,1.6*mw];squash+=sob*.02*m;wag*=1-mw}
+   if(md==='ko'){p.feet=p.feet.map((f,i)=>[f[0]+Math.sin(t*21+i*1.9)*6*m,f[1]+Math.cos(t*19+i*2.3)*5*m]);p.hr+=Math.sin(t*13)*.16*m}
+  }
+  // 耳朵、尾巴、吊牌：頭一動就慢半拍跟上；垂耳會被甩開
+  const H=[p.lean*1.15+p.hx,(p.crouch-p.lift)*1.1+p.hy+dy,p.hr],V=prev&&dt?H.map((n,i)=>cl((n-prev[i])/dt,i<2?-900:-9,i<2?900:9)):[0,0,0],hang=d.ear.hang;prev=H;
+  p.earV=cl(ear((cl((hang?V[0]*.0022+Math.max(0,V[1])*.003:-V[0]*.0006)-V[2]*.05,-1.2,1.2)-(hang?p.hr*.7:0))*m,dt,flick),-1.2,1.2);
+  p.wag=wag+cl(tail(cl(-(V[0]+V[1])*.0007,-.6,.6)*m,dt),-.6,.6);p.tag=cl(tag(cl(-V[0]*.0016+V[1]*.0006,-.9,.9)*m,dt),-1.1,1.1);
+  p.sq=cl(sq(squash,dt,pop),-.2,.2);p.dy=dy;p.long=long;
+  // 事件：嘴巴張開的那一刻、前腳落地的那一刻
+  p.bark=0;if(!told&&at>=.055){told=true;p.bark=k}p.land=live&&at>=.31&&at-dt<.31?q:0;
+  return p;
+ }
+ return{step,bark,hop(){hop=0},flinch(s){duck=Math.max(duck,s)},get rage(){return rage},reset(){lv=low=rage=open=0;at=since=9;told=true}};
+}
+
 /* ---------- 畫 ---------- */
+const headAt=d=>[(58+(d.hx||0))*(d.len||1),-156+(d.hy||0)+44*(1-(d.leg||1))];
 // 原點在腳底中央、面向右；z 是畫到螢幕上的倍率，放大時外框不跟著等比變粗
 // 回傳頭部中心和嘴巴位置
 function draw(g,d,p,{collar='#c8322b',z=1,bust=false}={}){
@@ -222,7 +284,8 @@ function draw(g,d,p,{collar='#c8322b',z=1,bust=false}={}){
  const line=(q,w=lw)=>{g.save();g.translate(-.1*w,.18*w);g.strokeStyle=INK;g.lineWidth=w*2;g.stroke(q);g.restore()},fill=(q,c)=>{g.fillStyle=c;g.fill(q)};
  const within=(q,fn)=>{g.save();g.clip(q);fn();g.restore()};
  const rim=(q,dx,dy,c)=>{const r=new Path2D();r.rect(-600,-600,1200,1200);r.addPath(q,new DOMMatrix([1,0,0,1,dx,dy]));g.fillStyle=c;g.fill(r,'evenodd')};
- const form=(q,k=1)=>within(q,()=>{rim(q,3*k,-9*k,SH);rim(q,-1.5*k,3.6*k,HI)});
+ const form=(q,k=1)=>{rim(q,3*k,-9*k,SH);rim(q,-1.5*k,3.6*k,HI)}; // 在 within 裡面用
+ const lines=(Q,w)=>{const all=new Path2D();for(const q of Q)all.addPath(q);line(all,w)};
 
  const k0=d.size||1;g.save();g.scale(k0,k0);
  /* 身體：髖、肩、胸帶著附近的點一起動 */
@@ -234,12 +297,14 @@ function draw(g,d,p,{collar='#c8322b',z=1,bust=false}={}){
  const leg=(ox,oy,foot)=>N=>N.map(q=>{const x=q[0]+ox,y=q[1]+oy,w=ss(-q[1],6,60),b=base(x,y),r=D(x,y);return[lerp(b[0]+foot[0],r[0],w),lerp(b[1]+foot[1],r[1],w),q[2],q[3]]});
  const fl=d.fluff||0,ch=d.chest||0,hk=p.bristle,FORE=(d.fore||BODY.fore)(d.boot||0),HIND=(d.hind||BODY.hind)(d.boot||0,fl);
  const [nf,ff,nh,fh]=p.feet,Lnf=leg(0,0,nf),Lff=leg(25,-4,ff),Lnh=leg(0,0,nh),Lfh=leg(27,-4,fh);
- const paint=(q,where,map,tone=c=>c)=>{fill(q,tone(C.fur));within(q,()=>{for(const [c,N,w] of d.coat||[])if(where.includes(w))fill(shape(map[w](N)),tone(C[c]||c))})};
+ // 填底色，再裁切一次把花紋和陰影一起畫上去；遠側的腿比較暗，也不用畫身體的花紋
+ const coatB=(d.coat||[]).filter(c=>c[2]==='b').map(([c,N])=>[shape(B(N)),C[c]||c]);
+ const paint=(q,w,L,shade,far)=>{const tone=far?dim:c=>c;fill(q,tone(C.fur));within(q,()=>{if(!far)for(const [k,c] of coatB)fill(k,c);if(w!=='b')for(const [c,N,v] of d.coat||[])if(v===w)fill(shape(L(N)),tone(C[c]||c));shade()})};
  const toes=(L,x0)=>{for(const x of [x0,x0+9])ink(g,L([[x-1,-9],[x+1,-4],[x,-.5]]),lw*.62,LN,.5,.3)};
 
  if(!bust){
  // 遠側兩條腿
- for(const [N,L,w] of [[HIND,Lfh,'h'],[FORE,Lff,'f']]){const q=shape(L(N));line(q);paint(q,w,{[w]:L},dim);form(q,.7)}
+ {const Q=[[shape(Lfh(HIND)),Lfh,'h'],[shape(Lff(FORE)),Lff,'f']];lines(Q.map(q=>q[0]));for(const [q,L,w] of Q)paint(q,w,L,()=>form(q,.7),true)}
  toes(Lff,43);toes(Lfh,-55);
  // 尾巴：一節一節接起來，末端甩得比較大
  const T=d.tail,n=T.a.length,[ax,ay]=T.at||[-75,-97],K=[D(ax-(T.over?14*p.tuck:0),ay)],down=T.down||[142,112,88,60,28,4];
@@ -247,20 +312,19 @@ function draw(g,d,p,{collar='#c8322b',z=1,bust=false}={}){
  const wd=T.w.concat(T.end||2).map((v,i)=>v*(1-p.tuck*.2)),[l,r]=tube(K,wd),tf=(T.fur||0)+p.bristle*(T.br??4),plume=()=>{
  const outer=l.slice(0,-1).map((q,i)=>[...q,0,i>0?F(2,tf,.7,i+3):0]),inner=r.slice(1).map((q,i)=>[...q,0,i<n-2&&!T.over?F(1,tf*.6,-.7,i+9):0]);
  const tq=shape(T.end?[...outer,[...l[n]],[...r[0]],...inner]:[...outer,[...K[n],1],...inner]);line(tq);fill(tq,C[T.c]||T.c||C.fur);
- within(tq,()=>{if(T.under&&p.tuck<.5){const u=tube(K,wd.map(v=>v*.1));fill(shape([...u[0].slice(1),...r]),C.light)}if(T.tip)fill(shape([...tube(K.slice(-T.tip),wd.slice(-T.tip).map(v=>v*2+6)).flat()]),C.light)});
- form(tq,.8);
+ within(tq,()=>{if(T.under&&p.tuck<.5){const u=tube(K,wd.map(v=>v*.1));fill(shape([...u[0].slice(1),...r]),C.light)}if(T.tip)fill(shape([...tube(K.slice(-T.tip),wd.slice(-T.tip).map(v=>v*2+6)).flat()]),C.light);form(tq,.8)});
   // 捲尾：補一條往內收的線，看得出是捲起來的
   if(T.over&&p.tuck<.5)ink(g,r.slice(1,n).reverse().map((q,i)=>[q[0]+1,q[1]+1]),lw*.75,LN,.6,0)};
  const ahead=T.over&&p.tuck<.5;if(!ahead)plume();
  // 近側：身體和兩條腿先一起描外框，再各自填色
  const torso=shape(B((d.torso||BODY.torso)(ch,fl,hk))),hind=shape(Lnh(HIND)),fore=shape(Lnf(FORE));
- for(const q of [torso,hind,fore])line(q);
- paint(torso,'b',{b:B});
- // 炸毛時背上那條毛色變深
- if(hk>.05&&!d.noridge)within(torso,()=>{g.globalAlpha=hk*.8;fill(shape(B([[-100,-130,1],[40,-150,1],[34,-118],[14,-104,0,F(3,7,.7,21)],[-14,-98,0,F(3,8,.7,22)],[-46,-97,0,F(3,8,.7,23)],[-78,-90]])),mix(C.fur,C.dark,.75));g.globalAlpha=1});
- form(torso,1.25);
- paint(hind,'bh',{b:B,h:Lnh});within(hind,()=>rim(hind,4,-7,SH));
- paint(fore,'bf',{b:B,f:Lnf});within(fore,()=>rim(fore,5,-4,SH));
+ lines([torso,hind,fore]);
+ paint(torso,'b',B,()=>{
+  // 炸毛時背上那條毛色變深
+  if(hk>.05&&!d.noridge){g.globalAlpha=hk*.8;fill(shape(B([[-100,-130,1],[40,-150,1],[34,-118],[14,-104,0,F(3,7,.7,21)],[-14,-98,0,F(3,8,.7,22)],[-46,-97,0,F(3,8,.7,23)],[-78,-90]])),mix(C.fur,C.dark,.75));g.globalAlpha=1}
+  form(torso,1.25)});
+ paint(hind,'h',Lnh,()=>rim(hind,4,-7,SH));
+ paint(fore,'f',Lnf,()=>rim(fore,5,-4,SH));
  if(ahead)plume();
  // 肌肉和毛流的線，只畫半截讓它收掉
  for(const [P,w,e] of d.marks||BODY.marks)ink(g,B(P),lw*w,LN,0,e);
@@ -269,7 +333,7 @@ function draw(g,d,p,{collar='#c8322b',z=1,bust=false}={}){
  }
 
  /* 頭 */
- const hc=[(58+(d.hx||0))*bl+shx*1.15+p.hx,-156+(d.hy||0)+drop+shy*1.1+p.hy],hs=(d.hs||1)*p.hs,co=Math.cos(p.hr),si=Math.sin(p.hr);
+ const [h0,h1y]=headAt(d),hc=[h0+shx*1.15+p.hx,h1y+shy*1.1+p.hy],hs=(d.hs||1)*p.hs,co=Math.cos(p.hr),si=Math.sin(p.hr);
  const hp=(x,y)=>[hc[0]+hs*(x*co-y*si),hc[1]+hs*(x*si+y*co)];
  const local=fn=>{g.save();g.translate(hc[0],hc[1]);g.rotate(p.hr);g.scale(hs,hs);fn();g.restore()};
  // 口鼻固定在頭上，下巴繞著顎關節轉；嘴角跟著轉一半
@@ -286,8 +350,8 @@ function draw(g,d,p,{collar='#c8322b',z=1,bust=false}={}){
  // 脖子
  const nk=d.neck||{l:[8,-114],r:[67,-90],hl:[-41,6],hr:[34,10]},n1=D(...nk.l),n2=D(...nk.r),h1=hp(...nk.hl),h2=hp(...nk.hr);
  const n3=[lerp(n1[0],h1[0],.4),lerp(n1[1],h1[1],.4),0,F(2,fl*.5+hk*12,-.6,9)],neck=shape([hp(-10,-20),h2,n2,[...D(38,-86)],n1,n3,h1]);
- line(shape([n1,n3,h1],false));line(shape([h2,[lerp(n2[0],h2[0],.14),lerp(n2[1],h2[1],.14)]],false));local(()=>{for(const q of [far,skull,muz,jaw])line(q);if(!d.ear.over)line(near)});
- fill(neck,C.fur);within(neck,()=>{for(const [c,N,w] of d.coat||[])if(w==='b')fill(shape(B(N)),C[c]||c);local(()=>{g.translate(-3,15);fill(skull,SH);fill(jaw,SH)});rim(neck,5,-1,SH)});
+ line(shape([n1,n3,h1],false));line(shape([h2,[lerp(n2[0],h2[0],.14),lerp(n2[1],h2[1],.14)]],false));local(()=>lines([far,skull,muz,jaw,...d.ear.over?[]:[near]]));
+ fill(neck,C.fur);within(neck,()=>{for(const [k,c] of coatB)fill(k,c);local(()=>{g.translate(-3,15);fill(skull,SH);fill(jaw,SH)});rim(neck,5,-1,SH)});
  // 項圈：兩端貼著脖子的輪廓收進去，像繞到後面
  {const lr=(A,Z,k)=>[lerp(A[0],Z[0],k),lerp(A[1],Z[1],k)],A2=lr(n1,h1,-.02),A1=lr(n1,h1,.34),B2=lr(n2,h2,.03),B1=lr(n2,h2,.27),sag=(P,Q,k,s)=>{const m=lr(P,Q,k);return[m[0]-s*.3,m[1]+s]};
   A1[0]-=1.5;A2[0]-=1.5;B1[0]+=1.5;B2[0]+=1.5;
@@ -328,7 +392,7 @@ function draw(g,d,p,{collar='#c8322b',z=1,bust=false}={}){
   within(skull,()=>{
    for(const [c,M,w] of d.face)if(w==='s')fill(shape(M),C[c]||c);
    // 發怒時眼窩變暗、臉漲紅
-   if(a>.05){const r=g.createRadialGradient(24,-6,4,24,-6,44),o=a*(d.flush??.4);r.addColorStop(0,`rgba(214,30,20,${o})`);r.addColorStop(1,'rgba(214,30,20,0)');g.fillStyle=r;g.fillRect(-70,-70,150,150)}
+   if(a>.05){const r=g.createRadialGradient(24,-6,4,24,-6,44),o=a*(d.flush??.4);r.addColorStop(0,`rgba(214,30,20,${o})`);r.addColorStop(1,'rgba(214,30,20,0)');g.fillStyle=r;g.fillRect(-20,-50,88,88)}
    rim(skull,4,-11,SH);g.beginPath();g.rect(-80,-90,170,82);g.clip();rim(skull,-1,4,HI);
   });
   // 短毛狗的臉頰：一條收尾的線，從後腦繞到嘴角
@@ -345,7 +409,7 @@ function draw(g,d,p,{collar='#c8322b',z=1,bust=false}={}){
   // 口鼻
   fill(muz,C.fur);
   within(muz,()=>{for(const [c,M,w] of d.face)if(w==='m')fill(shape(M),C[c]||c);
-   if(a>.05){const r=g.createRadialGradient(36,-10,2,36,-10,34),o=a*(d.flush??.4)*.85;r.addColorStop(0,`rgba(214,30,20,${o})`);r.addColorStop(1,'rgba(214,30,20,0)');g.fillStyle=r;g.fillRect(-10,-50,120,120)}
+   if(a>.05){const r=g.createRadialGradient(36,-10,2,36,-10,34),o=a*(d.flush??.4)*.85;r.addColorStop(0,`rgba(214,30,20,${o})`);r.addColorStop(1,'rgba(214,30,20,0)');g.fillStyle=r;g.fillRect(2,-44,68,68)}
    rim(muz,1,-6,SH);rim(muz,-1,3.2,HI)});
   line(shape(U.slice(3,9),false),lw*.5);
   ink(g,[...lip].reverse(),lw*1.45,INK,.7,.2);
@@ -421,5 +485,12 @@ function draw(g,d,p,{collar='#c8322b',z=1,bust=false}={}){
  return{head:hc.map(v=>v*k0),mouth:mo.map(v=>v*k0),hs:hs*k0};
 }
 
-return{LIST,draw,still,shape,ink,mix,lerp,cl,ss,rnd};
+// 大頭貼：頭固定在框裡，只拿表情來用
+function bust(c,i,p,collar,flip){
+ const g=c.getContext('2d'),S=c.width,d=LIST[i],k=d.size||1,[x,y]=headAt(d),[ox,oy,w]=d.crop||[8,-18,160],z=S/w;
+ g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,S,S);g.translate(S/2,S/2);g.scale(flip?-z:z,z);g.translate(-(x+ox)*k,-(y+oy)*k);
+ draw(g,d,{...p,lean:0,crouch:0,lift:0,hx:0,hy:p.hy*.4,heat:0},{collar,z,bust:true});
+}
+
+return{LIST,draw,still,actor,bust,mix,lerp,cl};
 })();
