@@ -149,7 +149,7 @@ function botLevel(dt){
 }
 function step(dt){
  G.m=Mic.read();if(G.kind==='bot')G.o=botLevel(dt);else Net.send({t:'lv',v:+G.m.toFixed(3),b:Mic.barks});
- if(G.o<.3)Sfx.hush(.05,5);
+ if(G.o<.3)Sfx.hush(.1,5);
  G.bestM=Math.max(G.bestM,G.m);G.bestO=Math.max(G.bestO,G.o);
  const d=G.m-G.o,s=Math.max(G.m,G.o)>GATE&&Math.abs(d)>EDGE?Math.sign(d):0;
  if(s>0)G.leadM+=dt;if(s<0)G.leadO+=dt;

@@ -9,15 +9,29 @@
 | 狗、場景、特效 | 本專案用 Canvas 繪製 | 原創 |
 
 ## 狗叫聲
-每個檔案是一種體型，由好幾段錄音剪成一聲一聲，再去底噪、對齊響度、微調音高。錄音都來自 Freesound，經由聲音資料集 [ESC-50](https://github.com/karolpiczak/ESC-50)（K. J. Piczak；狗叫屬於其中的 ESC-10，CC BY 3.0）取得，每一段的授權以該資料集 `LICENSE` 逐條列出的為準。
+每個檔案是一種體型，由好幾段狗的錄音剪成一聲一聲，再去底噪、對齊響度、微調音高。錄音都在 Freesound，授權都是 [CC0](https://creativecommons.org/publicdomain/zero/1.0/)，2026-12-23 逐頁確認過。
 
-| 檔案 | 小聲 | 一般 | 大聲 | 暴怒 |
-|---|---|---|---|---|
-| `dog-s.mp3` 小型犬 | [Dog bark2](https://freesound.org/people/MisterTood/sounds/9032/)，MisterTood | [Buddy Bark](https://freesound.org/people/InDaHouse20/sounds/114587/)，InDaHouse20 | [Small Alert Bark001](https://freesound.org/people/LittleBigSounds/sounds/163459/)，LittleBigSounds；[Chihuahua Barks](https://freesound.org/people/Mewsel/sounds/208030/)，Mewsel | Chihuahua Barks |
-| `dog-m.mp3` 中型犬 | [Toupie1](https://freesound.org/people/Pierre%20Grandjean/sounds/203128/)，Pierre Grandjean | Toupie1 | [Dog Barking](https://freesound.org/people/Jace/sounds/155312/)，Jace | Toupie1 |
-| `dog-l.mp3` 大型犬 | [Dog Barks](https://freesound.org/people/UnderlinedDesigns/sounds/191687/)，UnderlinedDesigns；[FX_Dog Barking](https://freesound.org/people/davidmenke/sounds/231762/)，davidmenke | Dog Barks；[DogBARKING](https://freesound.org/people/ahill86/sounds/207124/)，ahill86 | Dog Barks；DogBARKING | [dog.aif](https://freesound.org/people/djym/sounds/144028/)，djym |
+| 錄音 | 作者 | 用在 |
+|---|---|---|
+| [Small Dog Bark](https://freesound.org/people/SecureSubset/sounds/800278/) | SecureSubset | 小型犬：小聲 |
+| [Dog bark2](https://freesound.org/people/MisterTood/sounds/9032/) ＊ | MisterTood | 小型犬：小聲 |
+| [Tiny Dog Bark](https://freesound.org/people/qubodup/sounds/813120/) | qubodup | 小型犬：小聲 |
+| [Buddy Bark](https://freesound.org/people/InDaHouse20/sounds/114587/) ＊ | InDaHouse20 | 小型犬：一般 |
+| [LBS_FX DOG Small Alert Bark001](https://freesound.org/people/LittleBigSounds/sounds/163459/) ＊ | LittleBigSounds | 小型犬：大聲 |
+| [Chihuahua Barks](https://freesound.org/people/Mewsel/sounds/208030/) ＊ | Mewsel | 小型犬：大聲、暴怒 |
+| [Chihuahuas Fight/Growl](https://freesound.org/people/Mewsel/sounds/208032/) | Mewsel | 小型犬：暴怒 |
+| [Small dog barking and growling](https://freesound.org/people/michorvath/sounds/388245/) | michorvath | 小型犬：低吼 |
+| [Dog Shih Tzu Growling 03](https://freesound.org/people/Glitchedtones/sounds/372537/) | Glitchedtones | 小型犬：低吼 |
+| [Toupie1](https://freesound.org/people/Pierre%20Grandjean/sounds/203128/) ＊ | Pierre Grandjean | 中型犬：小聲、一般、暴怒、低吼 |
+| [Dog Barking](https://freesound.org/people/Jace/sounds/155312/) ＊ | Jace | 中型犬：大聲 |
+| [Beagle Howling](https://freesound.org/people/frontiersoundfx/sounds/456750/) | frontiersoundfx | 中型犬：長嚎 |
+| [dog_growling_mono_4824](https://freesound.org/people/Mystikuum/sounds/401820/) | Mystikuum | 中型犬、大型犬：低吼 |
+| [Great Dane on duty, growl and bark at close range](https://freesound.org/people/minniemighty/sounds/729597/) | minniemighty | 大型犬：小聲、一般、大聲、暴怒 |
+| [Agressive_Dog_Barks](https://freesound.org/people/ivolipa/sounds/332173/) | ivolipa | 大型犬：暴怒 |
+| [Dog Growls](https://freesound.org/people/black_trillium/sounds/361429/) | black_trillium | 大型犬：低吼 |
+| [basset_hound-howl](https://freesound.org/people/mpfeiffer/sounds/115423/) | mpfeiffer | 小型犬、大型犬：長嚎 |
 
-低吼用 Toupie1 和 DogBARKING，長嚎用 FX_Dog Barking。
+＊ 經由聲音資料集 [ESC-50](https://github.com/karolpiczak/ESC-50) 取得（K. J. Piczak；狗叫屬於其中的 ESC-10，CC BY 3.0）。其餘直接取自 Freesound 的試聽檔。
 
 ## Slogan
 改寫自俗語和諺語，其餘為原創：
